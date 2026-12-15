@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.4.1 | 12/14/2026 11:30 PM PST -- logo centered in the sidebar header and in the phone top bar.
 // v0.4.0 | 12/14/2026 11:00 PM PST -- adds the Settings link under Newsletter.
 // v0.3.0 | 12/14/2026 10:30 PM PST -- logo order: the project's own logo, then the platform logo from the admin Settings, then the business name.
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
@@ -50,14 +51,14 @@ export default function Layout() {
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen">
-        <div className="flex h-16 items-center border-b border-slate-200 px-5">{logo}</div>
+        <div className="flex h-16 items-center justify-center border-b border-slate-200 px-5">{logo}</div>
         {menu}
         {foot}
       </aside>
       <div className="md:hidden">
-        <div className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4">
+        <div className="relative flex h-14 items-center justify-center border-b border-slate-200 bg-white px-4">
           {logo}
-          <button onClick={() => setOpen(!open)} aria-label="Menu" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+          <button onClick={() => setOpen(!open)} aria-label="Menu" className="absolute right-3 rounded-lg p-2 text-slate-600 hover:bg-slate-100">
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
