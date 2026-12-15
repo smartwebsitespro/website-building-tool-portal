@@ -1,9 +1,10 @@
 // Layout.tsx (client portal, src/components)
+// v0.4.0 | 12/14/2026 11:00 PM PST -- adds the Settings link under Newsletter.
 // v0.3.0 | 12/14/2026 10:30 PM PST -- logo order: the project's own logo, then the platform logo from the admin Settings, then the business name.
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, LogOut, Mail, Menu, X } from 'lucide-react'
+import { LayoutDashboard, LogOut, Mail, Menu, Settings, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -32,6 +33,9 @@ export default function Layout() {
           <Mail size={16} /> Newsletter
         </NavLink>
       )}
+      <NavLink to="/settings" className={linkClass} onClick={() => setOpen(false)}>
+        <Settings size={16} /> Settings
+      </NavLink>
     </nav>
   )
 

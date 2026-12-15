@@ -1,4 +1,5 @@
 // App.tsx (client portal, src)
+// v0.3.0 | 12/14/2026 11:00 PM PST -- new /settings route.
 // v0.2.0 | 12/14/2026 9:45 PM PST -- the home route now shows DashboardPage (HomePage.tsx can be deleted).
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from './lib/session'
@@ -7,6 +8,7 @@ import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import NewsletterPage from './pages/NewsletterPage'
+import SettingsPage from './pages/SettingsPage'
 
 export default function App() {
   const { token, project, ready } = useSession()
@@ -26,6 +28,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/newsletter" element={<NewsletterPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
