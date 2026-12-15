@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.3.0 | 12/14/2026 10:30 PM PST -- logo order: the project's own logo, then the platform logo from the admin Settings, then the business name.
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -14,10 +15,10 @@ export default function Layout() {
   const name = project ? project.name : 'Your site portal'
   const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
 
-  const logo =
-    project && project.logo_url ? (
-      <img src={project.logo_url} alt={name} className="max-h-10 max-w-[180px] object-contain" />
-    ) : (
+  const logoSrc = project ? project.logo_url || project.platform_logo_url || '' : ''
+  const logo = logoSrc ? (
+    <img src={logoSrc} alt={name} className="max-h-10 max-w-[180px] object-contain" />
+  ) : (
       <span className="text-base font-bold text-slate-900">{name}</span>
     )
 
