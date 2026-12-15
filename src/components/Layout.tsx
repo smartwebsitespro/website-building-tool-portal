@@ -1,23 +1,72 @@
-import { Link, Outlet } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+// Layout.tsx (client portal, src/components)
+// v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
+import { useState } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { LayoutDashboard, LogOut, Mail, Menu, X } from 'lucide-react'
 import { useSession } from '../lib/session'
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`
 
 export default function Layout() {
   const { project, signOut } = useSession()
+  const [open, setOpen] = useState(false)
+  const name = project ? project.name : 'Your site portal'
+  const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
+
+  const logo =
+    project && project.logo_url ? (
+      <img src={project.logo_url} alt={name} className="max-h-10 max-w-[180px] object-contain" />
+    ) : (
+      <span className="text-base font-bold text-slate-900">{name}</span>
+    )
+
+  const menu = (
+    <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
+      <NavLink to="/" end className={linkClass} onClick={() => setOpen(false)}>
+        <LayoutDashboard size={16} /> Dashboard
+      </NavLink>
+      {hasNewsletter && (
+        <NavLink to="/newsletter" className={linkClass} onClick={() => setOpen(false)}>
+          <Mail size={16} /> Newsletter
+        </NavLink>
+      )}
+    </nav>
+  )
+
+  const foot = (
+    <div className="border-t border-slate-200 p-3">
+      <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">
+        <LogOut size={14} /> Sign out
+      </button>
+    </div>
+  )
+
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
-          <Link to="/" className="text-base font-bold text-slate-900">
-            {project ? project.name : 'Your site portal'}
-          </Link>
-          <button onClick={signOut} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100">
-            <LogOut size={14} /> Sign out
+    <div className="min-h-screen md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen">
+        <div className="flex h-16 items-center border-b border-slate-200 px-5">{logo}</div>
+        {menu}
+        {foot}
+      </aside>
+      <div className="md:hidden">
+        <div className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4">
+          {logo}
+          <button onClick={() => setOpen(!open)} aria-label="Menu" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+            {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
-      </header>
-      <main className="mx-auto max-w-3xl px-5 py-6">
-        <Outlet />
+        {open && (
+          <div className="border-b border-slate-200 bg-white">
+            {menu}
+            {foot}
+          </div>
+        )}
+      </div>
+      <main className="min-w-0 flex-1 px-5 py-6 md:px-8 md:py-8">
+        <div className="mx-auto max-w-4xl">
+          <Outlet />
+        </div>
       </main>
     </div>
   )

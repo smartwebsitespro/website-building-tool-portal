@@ -1,9 +1,11 @@
+// App.tsx (client portal, src)
+// v0.2.0 | 12/14/2026 9:45 PM PST -- the home route now shows DashboardPage (HomePage.tsx can be deleted).
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from './lib/session'
 import { Spinner } from './components/ui'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
-import HomePage from './pages/HomePage'
+import DashboardPage from './pages/DashboardPage'
 import NewsletterPage from './pages/NewsletterPage'
 
 export default function App() {
@@ -22,7 +24,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={<DashboardPage />} />
         <Route path="/newsletter" element={<NewsletterPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

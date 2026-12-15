@@ -1,14 +1,41 @@
-import { useState } from 'react'
+// DashboardPage.tsx (client portal, src/pages)
+// v0.1.0 | 12/14/2026 9:50 PM PST -- replaces HomePage.tsx: page header, three status tiles (account, last newsletter, tools), the tool cards and the token card.
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mail, Puzzle } from 'lucide-react'
 import { useSession } from '../lib/session'
+import PageHeader from '../components/PageHeader'
 import { Badge, Button, Card, Field, Notice, inputClass } from '../components/ui'
 
-export default function HomePage() {
+interface SendRow {
+  id: string
+  status: string
+  subject: string
+  total: number
+  tagged: number
+  failed: number
+  next_run_at: number
+  finished_at: number | null
+}
+
+function whenText(sec: number | null) {
+  return sec ? new Date(sec * 1000).toLocaleString() : '-'
+}
+
+export default function DashboardPage() {
   const { project, connection, call, reload } = useSession()
   const [pit, setPit] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [sends, setSends] = useState<SendRow[]>([])
+  const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
+
+  useEffect(() => {
+    if (!hasNewsletter) return
+    call<{ sends: SendRow[] }>('GET', '/portal/newsletter/sends')
+      .then(r => setSends(r.sends))
+      .catch(() => setSends([]))
+  }, [hasNewsletter, call])
 
   if (!project) return null
 
@@ -27,9 +54,44 @@ export default function HomePage() {
     }
   }
 
+  const last = sends.length > 0 ? sends[0] : null
+  const lastText = !last
+    ? 'No newsletters yet'
+    : last.status === 'done'
+      ? 'Sent to ' + last.tagged + ' contacts'
+      : last.status === 'sending' || last.status === 'scheduled'
+        ? last.tagged + ' of ' + last.total + ' sent, next batch ' + whenText(last.next_run_at)
+        : last.status
+
   return (
     <div>
+      <PageHeader
+        title="Dashboard"
+        description={'Welcome to ' + project.name + '.'}
+        actions={
+          hasNewsletter ? (
+            <Link to="/newsletter">
+              <Button>Write a newsletter</Button>
+            </Link>
+          ) : undefined
+        }
+      />
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="mb-2 text-xs font-semibold uppercase text-slate-400">Account</div>
+          <Badge tone={connection?.connected ? 'green' : 'amber'}>{connection?.connected ? 'Connected' : 'Waiting for connection'}</Badge>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="mb-2 text-xs font-semibold uppercase text-slate-400">Last newsletter</div>
+          <div className="text-sm font-medium text-slate-800">{last ? last.subject : '-'}</div>
+          <div className="text-xs text-slate-500">{hasNewsletter ? lastText : 'Not switched on'}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="mb-2 text-xs font-semibold uppercase text-slate-400">Tools</div>
+          <div className="text-2xl font-bold text-slate-800">{project.modules.length}</div>
+        </div>
+      </div>
       <Card title="Your tools">
         {project.modules.length === 0 && <p className="text-sm text-slate-400">No tools are turned on yet.</p>}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -41,7 +103,7 @@ export default function HomePage() {
                   <div className="mb-1 flex items-center gap-2 text-sm font-bold">
                     <Mail size={16} className="text-indigo-600" /> {label}
                   </div>
-                  <Badge tone={connection?.connected ? 'green' : 'amber'}>{connection?.connected ? 'Account connected' : 'Waiting for connection'}</Badge>
+                  <p className="text-xs text-slate-500">Write an email and send it to one of your lists.</p>
                 </Link>
               )
             }
