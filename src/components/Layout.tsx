@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.4.2 | 12/15/2026 9:05 PM PST -- 'Portal Live' pill (light green fill, dark green border and text) under the logo in the sidebar header and the phone top bar.
 // v0.4.1 | 12/14/2026 11:30 PM PST -- logo centered in the sidebar header and in the phone top bar.
 // v0.4.0 | 12/14/2026 11:00 PM PST -- adds the Settings link under Newsletter.
 // v0.3.0 | 12/14/2026 10:30 PM PST -- logo order: the project's own logo, then the platform logo from the admin Settings, then the business name.
@@ -23,6 +24,10 @@ export default function Layout() {
   ) : (
       <span className="text-base font-bold text-slate-900">{name}</span>
     )
+
+  const pill = (
+    <span className="inline-flex items-center rounded-full border border-green-700 bg-green-100 px-3 py-0.5 text-xs font-semibold text-green-800">Portal Live</span>
+  )
 
   const menu = (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
@@ -51,14 +56,18 @@ export default function Layout() {
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen">
-        <div className="flex h-16 items-center justify-center border-b border-slate-200 px-5">{logo}</div>
+        <div className="flex flex-col items-center justify-center gap-2 border-b border-slate-200 px-5 py-4">
+          {logo}
+          {pill}
+        </div>
         {menu}
         {foot}
       </aside>
       <div className="md:hidden">
-        <div className="relative flex h-14 items-center justify-center border-b border-slate-200 bg-white px-4">
+        <div className="relative flex flex-col items-center justify-center gap-1 border-b border-slate-200 bg-white px-4 py-2">
           {logo}
-          <button onClick={() => setOpen(!open)} aria-label="Menu" className="absolute right-3 rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+          {pill}
+          <button onClick={() => setOpen(!open)} aria-label="Menu" className="absolute right-3 top-2 rounded-lg p-2 text-slate-600 hover:bg-slate-100">
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
