@@ -1,4 +1,5 @@
 // StorePage.tsx (client portal, src/pages)
+// v0.2.0 | 12/16/2026 11:05 PM PST -- faster, cleaner product search (needs worker v0.8.5): typing more of the same word refines the results you already have instantly (no wait) when the store's full answer was already loaded; repeated searches come from a 60 second cache; results are ranked (SKU, then names starting with the words, then names containing every word) and description-only matches are hidden; the old list is dimmed while a new search loads; the cache is cleared after a quick edit.
 // v0.1.0 | 12/16/2026 9:15 PM PST -- Store tool (needs worker v0.8.1). Product search with a live dropdown (thumbnail, name, SKU, price, stock) while typing, quick edit of price and stock (simple products), and a Recent orders tab (last 25, filter by status).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, Package, Search } from 'lucide-react'
@@ -74,6 +75,40 @@ function Thumb({ src }: { src: string }) {
 
 const STATUSES = ['', 'processing', 'completed', 'on-hold', 'refunded', 'cancelled', 'failed', 'pending']
 
+interface CacheHit {
+  products: Product[]
+  total: number
+  complete: boolean
+  t: number
+}
+
+function localMatch(p: Product, term: string): number {
+  const ql = term.toLowerCase().trim()
+  const words = ql.split(/\s+/).filter(Boolean)
+  const name = p.name.toLowerCase()
+  const sku = (p.sku || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const cats = (p.cats || '').toLowerCase()
+  const skuQ = ql.replace(/[^a-z0-9]/g, '')
+  let score = 0
+  let hit = 0
+  let skuHit = false
+  if (skuQ && sku) {
+    if (sku === skuQ) { score += 1000; skuHit = true }
+    else if (sku.indexOf(skuQ) === 0) { score += 600; skuHit = true }
+    else if (skuQ.length >= 3 && sku.indexOf(skuQ) >= 0) { score += 300; skuHit = true }
+  }
+  if (name === ql) score += 500
+  words.forEach(w => {
+    const wc = w.replace(/[^a-z0-9]/g, '')
+    if (name.indexOf(w) === 0) { score += 60; hit++ }
+    else if ((' ' + name).indexOf(' ' + w) >= 0) { score += 50; hit++ }
+    else if (name.indexOf(w) >= 0) { score += 20; hit++ }
+    else if (cats.indexOf(w) >= 0) { score += 8; hit++ }
+    else if (wc.length >= 2 && sku.indexOf(wc) >= 0) { score += 40; hit++ }
+  })
+  return skuHit || (words.length > 0 && hit === words.length) ? score : -1
+}
+
 export default function StorePage() {
   const { call } = useSession()
   const [tab, setTab] = useState<'products' | 'orders'>('products')
@@ -81,11 +116,14 @@ export default function StorePage() {
   const [results, setResults] = useState<Product[]>([])
   const [total, setTotal] = useState(0)
   const [searching, setSearching] = useState(false)
+  const [complete, setComplete] = useState(true)
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<Product | null>(null)
   const [canEdit, setCanEdit] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const seq = useRef(0)
+  const cache = useRef(new Map<string, CacheHit>())
+  const last = useRef<{ key: string; products: Product[]; complete: boolean } | null>(null)
   const box = useRef<HTMLDivElement | null>(null)
 
   const [reg, setReg] = useState('')
@@ -114,14 +152,45 @@ export default function StorePage() {
       setSearching(false)
       return
     }
+    const key = v.toLowerCase()
+    const hit = cache.current.get(key)
+    if (hit && Date.now() - hit.t < 60000) {
+      ++seq.current
+      last.current = { key, products: hit.products, complete: hit.complete }
+      setResults(hit.products)
+      setTotal(hit.total)
+      setComplete(hit.complete)
+      setOpen(true)
+      setSearching(false)
+      return
+    }
+    const prev = last.current
+    if (prev && prev.complete && key.length > prev.key.length && key.indexOf(prev.key) === 0) {
+      const scored = prev.products.map(p => ({ p, s: localMatch(p, v) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s)
+      if (scored.length > 0) {
+        ++seq.current
+        const list = scored.map(x => x.p)
+        last.current = { key, products: list, complete: true }
+        setResults(list)
+        setTotal(list.length)
+        setComplete(true)
+        setOpen(true)
+        setSearching(false)
+        return
+      }
+    }
     setSearching(true)
     const mine = ++seq.current
     const t = window.setTimeout(() => {
-      call<{ products: Product[]; total: number }>('GET', '/portal/store/search?q=' + encodeURIComponent(v))
+      call<{ products: Product[]; total: number; complete?: boolean }>('GET', '/portal/store/search?q=' + encodeURIComponent(v))
         .then(r => {
           if (mine !== seq.current) return
+          const done = r.complete === true
+          cache.current.set(key, { products: r.products, total: r.total, complete: done, t: Date.now() })
+          last.current = { key, products: r.products, complete: done }
           setResults(r.products)
           setTotal(r.total)
+          setComplete(done)
           setOpen(true)
         })
         .catch(e => {
@@ -131,7 +200,7 @@ export default function StorePage() {
         .finally(() => {
           if (mine === seq.current) setSearching(false)
         })
-    }, 300)
+    }, 250)
     return () => window.clearTimeout(t)
   }, [term, call])
 
@@ -162,6 +231,8 @@ export default function StorePage() {
       if (selected.manage_stock && qty !== '') body.stock_quantity = Number(qty)
       const r = await call<{ product: Product }>('PUT', '/portal/store/product/' + selected.id, body)
       pick(r.product)
+      cache.current.clear()
+      last.current = null
       setResults(list => list.map(x => (x.id === r.product.id ? r.product : x)))
       setNotice({ tone: 'ok', text: 'Saved. The change is live in the store.' })
     } catch (e) {
@@ -216,7 +287,7 @@ export default function StorePage() {
             />
             {searching && <div className="absolute right-3 top-3.5 h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />}
             {open && (
-              <div className="absolute z-20 mt-1 max-h-[26rem] w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+              <div className={'absolute z-20 mt-1 max-h-[26rem] w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg' + (searching ? ' opacity-60' : '')}>
                 {results.length === 0 ? (
                   <div className="p-5 text-center text-sm text-slate-500">No products found for <b>{term}</b></div>
                 ) : (
@@ -236,7 +307,7 @@ export default function StorePage() {
                         </div>
                       </button>
                     ))}
-                    {total > results.length && <div className="p-3 text-center text-xs text-slate-500">Showing {results.length} of about {total}. Type more to narrow it down.</div>}
+                    {!complete && total > results.length && <div className="p-3 text-center text-xs text-slate-500">Showing {results.length} of about {total}. Type more to narrow it down.</div>}
                   </>
                 )}
               </div>
