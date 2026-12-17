@@ -1,8 +1,9 @@
 // DashboardPage.tsx (client portal, src/pages)
+// v0.2.0 | 12/16/2026 9:16 PM PST -- the 'Write a newsletter' button at the top is removed (Newsletter stays in the sidebar and in the tool cards); the Store tool card now opens the Store page.
 // v0.1.0 | 12/14/2026 9:50 PM PST -- replaces HomePage.tsx: page header, three status tiles (account, last newsletter, tools), the tool cards and the token card.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Mail, Puzzle } from 'lucide-react'
+import { Mail, Puzzle, ShoppingBag } from 'lucide-react'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
 import { Badge, Button, Card, Field, Notice, inputClass } from '../components/ui'
@@ -68,13 +69,6 @@ export default function DashboardPage() {
       <PageHeader
         title="Dashboard"
         description={'Welcome to ' + project.name + '.'}
-        actions={
-          hasNewsletter ? (
-            <Link to="/newsletter">
-              <Button>Write a newsletter</Button>
-            </Link>
-          ) : undefined
-        }
       />
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
@@ -104,6 +98,16 @@ export default function DashboardPage() {
                     <Mail size={16} className="text-indigo-600" /> {label}
                   </div>
                   <p className="text-xs text-slate-500">Write an email and send it to one of your lists.</p>
+                </Link>
+              )
+            }
+            if (id === 'store') {
+              return (
+                <Link key={id} to="/store" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
+                  <div className="mb-1 flex items-center gap-2 text-sm font-bold">
+                    <ShoppingBag size={16} className="text-indigo-600" /> {label}
+                  </div>
+                  <p className="text-xs text-slate-500">Find a product fast, update price and stock, see recent orders.</p>
                 </Link>
               )
             }

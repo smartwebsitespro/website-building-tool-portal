@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.5.0 | 12/16/2026 9:16 PM PST -- Store link in the sidebar (under Newsletter) when the Store tool is switched on.
 // v0.4.2 | 12/15/2026 9:05 PM PST -- 'Portal Live' pill (light green fill, dark green border and text) under the logo in the sidebar header and the phone top bar.
 // v0.4.1 | 12/14/2026 11:30 PM PST -- logo centered in the sidebar header and in the phone top bar.
 // v0.4.0 | 12/14/2026 11:00 PM PST -- adds the Settings link under Newsletter.
@@ -6,7 +7,7 @@
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, LogOut, Mail, Menu, Settings, X } from 'lucide-react'
+import { LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -17,6 +18,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const name = project ? project.name : 'Your site portal'
   const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
+  const hasStore = !!project && project.modules.indexOf('store') >= 0
 
   const logoSrc = project ? project.logo_url || project.platform_logo_url || '' : ''
   const logo = logoSrc ? (
@@ -37,6 +39,11 @@ export default function Layout() {
       {hasNewsletter && (
         <NavLink to="/newsletter" className={linkClass} onClick={() => setOpen(false)}>
           <Mail size={16} /> Newsletter
+        </NavLink>
+      )}
+      {hasStore && (
+        <NavLink to="/store" className={linkClass} onClick={() => setOpen(false)}>
+          <ShoppingBag size={16} /> Store
         </NavLink>
       )}
       <NavLink to="/settings" className={linkClass} onClick={() => setOpen(false)}>

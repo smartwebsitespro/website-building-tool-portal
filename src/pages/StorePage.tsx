@@ -1,0 +1,322 @@
+// StorePage.tsx (client portal, src/pages)
+// v0.1.0 | 12/16/2026 9:15 PM PST -- Store tool (needs worker v0.8.1). Product search with a live dropdown (thumbnail, name, SKU, price, stock) while typing, quick edit of price and stock (simple products), and a Recent orders tab (last 25, filter by status).
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ExternalLink, Package, Search } from 'lucide-react'
+import { useSession } from '../lib/session'
+import PageHeader from '../components/PageHeader'
+import { Badge, Button, Card, Field, Notice, Spinner, inputClass } from '../components/ui'
+
+interface Product {
+  id: number
+  name: string
+  sku: string
+  type: string
+  status: string
+  price: string
+  regular_price: string
+  sale_price: string
+  stock_status: string
+  stock_quantity: number | null
+  manage_stock: boolean
+  cats: string
+  thumb: string
+  edit_url: string
+  can_edit: boolean
+}
+interface OrderRow {
+  id: number
+  number: string
+  status: string
+  total: string
+  date: string
+  customer: string
+  sent_to_shipstation: boolean
+}
+
+function Highlight({ text, term }: { text: string; term: string }) {
+  const words = term
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  if (words.length === 0) return <>{text}</>
+  const parts = text.split(new RegExp('(' + words.join('|') + ')', 'gi'))
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <mark key={i} className="rounded bg-yellow-100 px-0.5">
+            {p}
+          </mark>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
+  )
+}
+
+function StockBadge({ status }: { status: string }) {
+  if (status === 'instock') return <Badge tone="green">In stock</Badge>
+  if (status === 'outofstock') return <Badge tone="red">Out of stock</Badge>
+  return <Badge tone="amber">On backorder</Badge>
+}
+
+function Thumb({ src }: { src: string }) {
+  return src ? (
+    <img src={src} alt="" className="h-12 w-12 shrink-0 rounded bg-slate-100 object-cover" />
+  ) : (
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-slate-100 text-slate-300">
+      <Package size={20} />
+    </div>
+  )
+}
+
+const STATUSES = ['', 'processing', 'completed', 'on-hold', 'refunded', 'cancelled', 'failed', 'pending']
+
+export default function StorePage() {
+  const { call } = useSession()
+  const [tab, setTab] = useState<'products' | 'orders'>('products')
+  const [term, setTerm] = useState('')
+  const [results, setResults] = useState<Product[]>([])
+  const [total, setTotal] = useState(0)
+  const [searching, setSearching] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [selected, setSelected] = useState<Product | null>(null)
+  const [canEdit, setCanEdit] = useState(false)
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const seq = useRef(0)
+  const box = useRef<HTMLDivElement | null>(null)
+
+  const [reg, setReg] = useState('')
+  const [sale, setSale] = useState('')
+  const [stockStatus, setStockStatus] = useState('instock')
+  const [qty, setQty] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const [orders, setOrders] = useState<OrderRow[]>([])
+  const [orderStatus, setOrderStatus] = useState('')
+  const [ordersTotal, setOrdersTotal] = useState(0)
+  const [ordersBusy, setOrdersBusy] = useState(false)
+
+  useEffect(() => {
+    call<{ can_edit: boolean }>('GET', '/portal/store/status')
+      .then(r => setCanEdit(r.can_edit))
+      .catch(e => setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'The store is not available' }))
+  }, [call])
+
+  useEffect(() => {
+    const v = term.trim()
+    if (v.length < 2) {
+      setResults([])
+      setTotal(0)
+      setOpen(false)
+      setSearching(false)
+      return
+    }
+    setSearching(true)
+    const mine = ++seq.current
+    const t = window.setTimeout(() => {
+      call<{ products: Product[]; total: number }>('GET', '/portal/store/search?q=' + encodeURIComponent(v))
+        .then(r => {
+          if (mine !== seq.current) return
+          setResults(r.products)
+          setTotal(r.total)
+          setOpen(true)
+        })
+        .catch(e => {
+          if (mine !== seq.current) return
+          setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Search failed' })
+        })
+        .finally(() => {
+          if (mine === seq.current) setSearching(false)
+        })
+    }, 300)
+    return () => window.clearTimeout(t)
+  }, [term, call])
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [])
+
+  const pick = (p: Product) => {
+    setSelected(p)
+    setReg(p.regular_price || '')
+    setSale(p.sale_price || '')
+    setStockStatus(p.stock_status)
+    setQty(p.stock_quantity === null ? '' : String(p.stock_quantity))
+    setOpen(false)
+    setNotice(null)
+  }
+
+  const save = async () => {
+    if (!selected) return
+    setSaving(true)
+    setNotice(null)
+    try {
+      const body: Record<string, unknown> = { regular_price: reg, sale_price: sale, stock_status: stockStatus }
+      if (selected.manage_stock && qty !== '') body.stock_quantity = Number(qty)
+      const r = await call<{ product: Product }>('PUT', '/portal/store/product/' + selected.id, body)
+      pick(r.product)
+      setResults(list => list.map(x => (x.id === r.product.id ? r.product : x)))
+      setNotice({ tone: 'ok', text: 'Saved. The change is live in the store.' })
+    } catch (e) {
+      setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Could not save' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const loadOrders = useCallback(
+    async (status: string) => {
+      setOrdersBusy(true)
+      try {
+        const r = await call<{ orders: OrderRow[]; total: number }>('GET', '/portal/store/orders' + (status ? '?status=' + status : ''))
+        setOrders(r.orders)
+        setOrdersTotal(r.total)
+      } catch (e) {
+        setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Could not load orders' })
+      } finally {
+        setOrdersBusy(false)
+      }
+    },
+    [call],
+  )
+
+  useEffect(() => {
+    if (tab === 'orders') void loadOrders(orderStatus)
+  }, [tab, orderStatus, loadOrders])
+
+  const tabClass = (on: boolean) => `rounded-lg px-4 py-2 text-sm font-medium ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`
+
+  return (
+    <div>
+      <PageHeader title="Store" description="Find a product fast, update its price or stock, and check recent orders." />
+      <div className="mb-4 flex gap-2">
+        <button className={tabClass(tab === 'products')} onClick={() => setTab('products')}>Products</button>
+        <button className={tabClass(tab === 'orders')} onClick={() => setTab('orders')}>Recent orders</button>
+      </div>
+      {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+
+      {tab === 'products' && (
+        <>
+          <div ref={box} className="relative mb-5 max-w-2xl">
+            <Search size={18} className="pointer-events-none absolute left-3 top-3 text-slate-400" />
+            <input
+              className={inputClass + ' py-3 pl-10 text-base'}
+              placeholder="Type a model number, SKU, product name or category..."
+              value={term}
+              onChange={e => setTerm(e.target.value)}
+              onFocus={() => results.length > 0 && setOpen(true)}
+              autoComplete="off"
+            />
+            {searching && <div className="absolute right-3 top-3.5 h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600" />}
+            {open && (
+              <div className="absolute z-20 mt-1 max-h-[26rem] w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+                {results.length === 0 ? (
+                  <div className="p-5 text-center text-sm text-slate-500">No products found for <b>{term}</b></div>
+                ) : (
+                  <>
+                    {results.map(p => (
+                      <button key={p.id} onClick={() => pick(p)} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-b-0 hover:bg-indigo-50/50">
+                        <Thumb src={p.thumb} />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-slate-800"><Highlight text={p.name} term={term} /></div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            {p.sku && <span className="font-medium text-indigo-700">SKU: <Highlight text={p.sku} term={term} /></span>}
+                            {p.price && <span>${p.price}</span>}
+                            <StockBadge status={p.stock_status} />
+                            {p.status !== 'publish' && <Badge tone="slate">{p.status}</Badge>}
+                            {p.cats && <span className="truncate"><Highlight text={p.cats} term={term} /></span>}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                    {total > results.length && <div className="p-3 text-center text-xs text-slate-500">Showing {results.length} of about {total}. Type more to narrow it down.</div>}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          <p className="mb-5 max-w-2xl text-xs text-slate-400">Tip: model numbers work with or without dashes. Several words narrow the results.</p>
+
+          {selected && (
+            <Card title="Product">
+              <div className="mb-4 flex items-center gap-3">
+                <Thumb src={selected.thumb} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-slate-900">{selected.name}</div>
+                  <div className="text-xs text-slate-500">{selected.sku ? 'SKU ' + selected.sku : 'No SKU'}{selected.cats ? ' | ' + selected.cats : ''}</div>
+                </div>
+                <a href={selected.edit_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline">
+                  Edit in WordPress <ExternalLink size={14} />
+                </a>
+              </div>
+              {!canEdit && <Notice tone="error">Quick edit is not switched on for this store yet. Ask your site manager to turn it on.</Notice>}
+              {canEdit && !selected.can_edit && <p className="mb-3 text-sm text-slate-500">This product has options (variations), so edit it in WordPress.</p>}
+              {canEdit && selected.can_edit && (
+                <>
+                  <div className="grid gap-x-4 sm:grid-cols-2">
+                    <Field label="Regular price ($)">
+                      <input className={inputClass} value={reg} onChange={e => setReg(e.target.value)} inputMode="decimal" />
+                    </Field>
+                    <Field label="Sale price ($)" hint="Leave empty for no sale">
+                      <input className={inputClass} value={sale} onChange={e => setSale(e.target.value)} inputMode="decimal" />
+                    </Field>
+                    <Field label="Stock status">
+                      <select className={inputClass} value={stockStatus} onChange={e => setStockStatus(e.target.value)}>
+                        <option value="instock">In stock</option>
+                        <option value="outofstock">Out of stock</option>
+                        <option value="onbackorder">On backorder</option>
+                      </select>
+                    </Field>
+                    <Field label="Stock number" hint={selected.manage_stock ? 'How many you have' : 'This product does not count stock'}>
+                      <input className={inputClass} value={qty} onChange={e => setQty(e.target.value)} inputMode="numeric" disabled={!selected.manage_stock} />
+                    </Field>
+                  </div>
+                  <Button busy={saving} onClick={() => void save()}>Save changes</Button>
+                </>
+              )}
+            </Card>
+          )}
+        </>
+      )}
+
+      {tab === 'orders' && (
+        <Card title={`Recent orders${ordersTotal ? ' (' + ordersTotal + ' match, newest 25 shown)' : ''}`} actions={
+          <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" value={orderStatus} onChange={e => setOrderStatus(e.target.value)}>
+            {STATUSES.map(s => <option key={s} value={s}>{s === '' ? 'All statuses' : s}</option>)}
+          </select>
+        }>
+          {ordersBusy && <Spinner label="Loading orders" />}
+          {!ordersBusy && orders.length === 0 && <p className="text-sm text-slate-400">No orders found.</p>}
+          {!ordersBusy && orders.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-slate-500">
+                  <tr><th className="py-2 pr-3">Order</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Customer</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Total</th><th className="py-2">Shipping app</th></tr>
+                </thead>
+                <tbody>
+                  {orders.map(o => (
+                    <tr key={o.id} className="border-t border-slate-100">
+                      <td className="py-2 pr-3 font-medium">#{o.number}</td>
+                      <td className="py-2 pr-3 text-slate-500">{o.date ? new Date(o.date).toLocaleDateString() : '-'}</td>
+                      <td className="py-2 pr-3">{o.customer || '-'}</td>
+                      <td className="py-2 pr-3"><Badge tone={o.status === 'completed' ? 'green' : o.status === 'processing' ? 'blue' : o.status === 'failed' || o.status === 'cancelled' ? 'red' : 'slate'}>{o.status}</Badge></td>
+                      <td className="py-2 pr-3">${o.total}</td>
+                      <td className="py-2 text-xs text-slate-500">{o.sent_to_shipstation ? 'Sent' : '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  )
+}
