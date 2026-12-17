@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.12.0 | 12/17/2026 2:35 AM PST -- Connections link (plug icon), shown with the Connections tool.
 // v0.11.0 | 12/17/2026 12:59 AM PST -- sidebar links follow the signed-in person's ticks (an employee only sees the tools ticked for them); Users link (owners only); Reports has its own tick.
 // v0.10.0 | 12/17/2026 12:30 AM PST -- Reviews link (star icon) in the sidebar, shown with the Reviews tool.
 // v0.9.1 | 12/17/2026 12:05 AM PST -- the browser tab title goes back to 'Website Admin Portal' after sign-out, and 'Website Admin Portal' replaces 'Your site portal' as the fallback.
@@ -14,7 +15,7 @@
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, Star, Users, X } from 'lucide-react'
+import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Plug, Settings, ShoppingBag, Star, Users, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { canUse } from '../lib/types'
 
@@ -37,6 +38,7 @@ export default function Layout() {
   const hasReports = !!project && project.modules.indexOf('store') >= 0 && canUse(project, 'reports')
   const hasDocs = !!project && project.modules.indexOf('documents') >= 0 && canUse(project, 'documents')
   const hasReviews = !!project && project.modules.indexOf('reviews') >= 0 && canUse(project, 'reviews')
+  const hasConnections = !!project && project.modules.indexOf('connections') >= 0 && canUse(project, 'connections')
   const isOwner = !!project && project.role !== 'employee'
   const hasSettings = canUse(project, 'site-settings')
 
@@ -79,6 +81,11 @@ export default function Layout() {
       {hasReviews && (
         <NavLink to="/reviews" className={linkClass} onClick={() => setOpen(false)}>
           <Star size={16} /> Reviews
+        </NavLink>
+      )}
+      {hasConnections && (
+        <NavLink to="/connections" className={linkClass} onClick={() => setOpen(false)}>
+          <Plug size={16} /> Connections
         </NavLink>
       )}
       {isOwner && (
