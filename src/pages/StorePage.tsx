@@ -1,4 +1,5 @@
 // StorePage.tsx (client portal, src/pages)
+// v0.5.0 | 12/16/2026 11:50 PM PST -- Cancel button next to Save changes in quick edit: closes the product panel (asks first if there are unsaved changes).
 // v0.4.0 | 12/16/2026 11:15 PM PST -- 'Product description' box in quick edit (full visual editor, with a view-source switch) for simple products (needs worker v0.8.7). The description loads when you pick a product and is only sent to the store when you change it. Descriptions with videos, embeds or special layout are locked (edit those in WordPress).
 // v0.3.0 | 12/16/2026 11:04 PM PST -- in the product panel (quick edit) the product name is a link to the public product page, opening in a new tab, so the owner can see it as a customer would (needs worker v0.8.6).
 // v0.2.0 | 12/16/2026 11:05 PM PST -- faster, cleaner product search (needs worker v0.8.5): typing more of the same word refines the results you already have instantly (no wait) when the store's full answer was already loaded; repeated searches come from a 60 second cache; results are ranked (SKU, then names starting with the words, then names containing every word) and description-only matches are hidden; the old list is dimmed while a new search loads; the cache is cleared after a quick edit.
@@ -250,6 +251,18 @@ export default function StorePage() {
     }
   }
 
+  const cancelEdit = () => {
+    if (!selected) return
+    const changed = reg !== (selected.regular_price || '') || sale !== (selected.sale_price || '') || stockStatus !== selected.stock_status || qty !== (selected.stock_quantity === null ? '' : String(selected.stock_quantity)) || descDirty
+    if (changed && !window.confirm('Discard your changes?')) return
+    pickId.current++
+    setSelected(null)
+    setDesc('')
+    setDescDirty(false)
+    setDescState('idle')
+    setNotice(null)
+  }
+
   const save = async () => {
     if (!selected) return
     setSaving(true)
@@ -398,7 +411,10 @@ export default function StorePage() {
                       </>
                     )}
                   </div>
-                  <Button busy={saving} onClick={() => void save()}>Save changes</Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button busy={saving} onClick={() => void save()}>Save changes</Button>
+                    <Button variant="secondary" disabled={saving} onClick={cancelEdit}>Cancel</Button>
+                  </div>
                 </>
               )}
             </Card>

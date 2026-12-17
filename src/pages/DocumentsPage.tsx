@@ -1,4 +1,5 @@
 // DocumentsPage.tsx (client portal, src/pages)
+// v0.2.0 | 12/16/2026 11:50 PM PST -- thumbnails: image files show a small preview of the picture (images up to 3 MB; loaded one by one after the list appears), every other file shows a colored file-type tile (PDF, DOC, XLS, PPT, CSV, TXT, ZIP). Clicking the thumbnail opens the file.
 // v0.1.0 | 12/16/2026 11:40 PM PST -- Document library (needs worker v0.9.0 and the Document library tool switched on for the project). Upload one or many files (button or drag and drop) into an optional folder, search, filter by folder, open PDFs and images, download, rename, move, delete, and switch a private share link on or off per file. Files are private: only signed-in users of this account can open them, unless a share link is on.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Copy, Download, ExternalLink, File as FileIcon, FileImage, FileSpreadsheet, FileText, Link2, Pencil, Trash2, Upload } from 'lucide-react'
@@ -36,12 +37,42 @@ function sizeText(n: number): string {
   return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB'
 }
 
-function DocIcon({ ext }: { ext: string }) {
-  const cls = 'shrink-0 text-slate-400'
-  if (ext === 'pdf' || ext === 'doc' || ext === 'docx' || ext === 'txt' || ext === 'rtf' || ext === 'ppt' || ext === 'pptx') return <FileText size={20} className={cls} />
-  if (ext === 'xls' || ext === 'xlsx' || ext === 'csv') return <FileSpreadsheet size={20} className={cls} />
-  if (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' || ext === 'gif') return <FileImage size={20} className={cls} />
-  return <FileIcon size={20} className={cls} />
+const IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif']
+const THUMB_MAX = 3 * 1024 * 1024
+
+interface Tile {
+  label: string
+  box: string
+  Icon: typeof FileText
+}
+
+function tileFor(ext: string): Tile {
+  if (ext === 'pdf') return { label: 'PDF', box: 'border-red-200 bg-red-50 text-red-600', Icon: FileText }
+  if (ext === 'doc' || ext === 'docx') return { label: 'DOC', box: 'border-blue-200 bg-blue-50 text-blue-600', Icon: FileText }
+  if (ext === 'xls' || ext === 'xlsx') return { label: 'XLS', box: 'border-emerald-200 bg-emerald-50 text-emerald-600', Icon: FileSpreadsheet }
+  if (ext === 'csv') return { label: 'CSV', box: 'border-emerald-200 bg-emerald-50 text-emerald-600', Icon: FileSpreadsheet }
+  if (ext === 'ppt' || ext === 'pptx') return { label: 'PPT', box: 'border-orange-200 bg-orange-50 text-orange-600', Icon: FileText }
+  if (ext === 'txt' || ext === 'rtf') return { label: 'TXT', box: 'border-slate-200 bg-slate-50 text-slate-600', Icon: FileText }
+  if (ext === 'zip') return { label: 'ZIP', box: 'border-amber-200 bg-amber-50 text-amber-600', Icon: FileIcon }
+  if (IMG_EXT.indexOf(ext) >= 0) return { label: ext === 'jpeg' ? 'JPG' : ext.toUpperCase(), box: 'border-purple-200 bg-purple-50 text-purple-600', Icon: FileImage }
+  return { label: ext.toUpperCase().slice(0, 4), box: 'border-slate-200 bg-slate-50 text-slate-600', Icon: FileIcon }
+}
+
+function Thumb({ d, src, onOpen }: { d: Doc; src?: string; onOpen: () => void }) {
+  if (src) {
+    return (
+      <button onClick={onOpen} title="Open" className="shrink-0">
+        <img src={src} alt="" className="h-12 w-12 rounded-lg border border-slate-200 bg-slate-50 object-cover" />
+      </button>
+    )
+  }
+  const t = tileFor(d.ext)
+  return (
+    <button onClick={onOpen} title={d.inline ? 'Open' : 'Download'} className={'flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border ' + t.box}>
+      <t.Icon size={18} />
+      <span className="mt-0.5 text-[9px] font-bold leading-none">{t.label}</span>
+    </button>
+  )
 }
 
 export default function DocumentsPage() {
@@ -60,6 +91,9 @@ export default function DocumentsPage() {
   const [editFolder, setEditFolder] = useState('')
   const [rowBusy, setRowBusy] = useState('')
   const pick = useRef<HTMLInputElement | null>(null)
+  const [thumbs, setThumbs] = useState<Record<string, string>>({})
+  const tried = useRef<Set<string>>(new Set())
+  const made = useRef<string[]>([])
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +110,35 @@ export default function DocumentsPage() {
     const t = window.setTimeout(() => void load(), q ? 250 : 0)
     return () => window.clearTimeout(t)
   }, [load, q])
+
+  useEffect(() => {
+    if (!data) return
+    let stop = false
+    const todo = data.docs.filter(d => IMG_EXT.indexOf(d.ext) >= 0 && d.size <= THUMB_MAX && !tried.current.has(d.id))
+    void (async () => {
+      for (const d of todo) {
+        if (stop) return
+        tried.current.add(d.id)
+        try {
+          const res = await fetch(API_BASE + '/portal/docs/' + d.id + '/download?open=1', { headers: { Authorization: 'Bearer ' + token } })
+          if (!res.ok) continue
+          const url = URL.createObjectURL(await res.blob())
+          made.current.push(url)
+          setThumbs(prev => ({ ...prev, [d.id]: url }))
+        } catch {
+          // the plain file tile stays
+        }
+      }
+    })()
+    return () => {
+      stop = true
+    }
+  }, [data, token])
+
+  useEffect(() => {
+    const urls = made.current
+    return () => urls.forEach(u => URL.revokeObjectURL(u))
+  }, [])
 
   const upload = async (files: File[]) => {
     if (files.length === 0) return
@@ -266,7 +329,7 @@ export default function DocumentsPage() {
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-3">
-                    <DocIcon ext={d.ext} />
+                    <Thumb d={d} src={thumbs[d.id]} onOpen={() => void fetchFile(d, d.inline)} />
                     <div className="min-w-0 flex-1">
                       <button className="max-w-full truncate text-left text-sm font-semibold text-slate-800 hover:text-indigo-600 hover:underline" onClick={() => void fetchFile(d, d.inline)}>
                         {d.name}.{d.ext}
