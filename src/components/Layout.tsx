@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.7.0 | 12/16/2026 9:49 PM PST -- Reports link (chart icon) in the sidebar under Store, shown with the Store tool.
 // v0.6.0 | 12/16/2026 9:30 PM PST -- the sidebar logo box is a fixed 7rem tall (h-28) and the main area starts with a full-width 'page-header-slot' where each page's gradient header band is drawn, same height as the logo box. Page content sits below it with the old padding and width.
 // v0.5.0 | 12/16/2026 9:16 PM PST -- Store link in the sidebar (under Newsletter) when the Store tool is switched on.
 // v0.4.2 | 12/15/2026 9:05 PM PST -- 'Portal Live' pill (light green fill, dark green border and text) under the logo in the sidebar header and the phone top bar.
@@ -8,7 +9,7 @@
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, X } from 'lucide-react'
+import { BarChart3, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -45,6 +46,11 @@ export default function Layout() {
       {hasStore && (
         <NavLink to="/store" className={linkClass} onClick={() => setOpen(false)}>
           <ShoppingBag size={16} /> Store
+        </NavLink>
+      )}
+      {hasStore && (
+        <NavLink to="/reports" className={linkClass} onClick={() => setOpen(false)}>
+          <BarChart3 size={16} /> Reports
         </NavLink>
       )}
       <NavLink to="/settings" className={linkClass} onClick={() => setOpen(false)}>
