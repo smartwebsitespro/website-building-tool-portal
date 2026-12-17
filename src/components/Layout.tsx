@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.11.0 | 12/17/2026 12:59 AM PST -- sidebar links follow the signed-in person's ticks (an employee only sees the tools ticked for them); Users link (owners only); Reports has its own tick.
 // v0.10.0 | 12/17/2026 12:30 AM PST -- Reviews link (star icon) in the sidebar, shown with the Reviews tool.
 // v0.9.1 | 12/17/2026 12:05 AM PST -- the browser tab title goes back to 'Website Admin Portal' after sign-out, and 'Website Admin Portal' replaces 'Your site portal' as the fallback.
 // v0.9.0 | 12/16/2026 11:50 PM PST -- the site title is 'The <business name> Website Admin Portal' (sidebar text when there is no logo, and the browser tab title).
@@ -13,8 +14,9 @@
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, Star, X } from 'lucide-react'
+import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, Star, Users, X } from 'lucide-react'
 import { useSession } from '../lib/session'
+import { canUse } from '../lib/types'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`
@@ -30,10 +32,13 @@ export default function Layout() {
       document.title = 'Website Admin Portal'
     }
   }, [title])
-  const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
-  const hasStore = !!project && project.modules.indexOf('store') >= 0
-  const hasDocs = !!project && project.modules.indexOf('documents') >= 0
-  const hasReviews = !!project && project.modules.indexOf('reviews') >= 0
+  const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0 && canUse(project, 'newsletter')
+  const hasStore = !!project && project.modules.indexOf('store') >= 0 && canUse(project, 'store')
+  const hasReports = !!project && project.modules.indexOf('store') >= 0 && canUse(project, 'reports')
+  const hasDocs = !!project && project.modules.indexOf('documents') >= 0 && canUse(project, 'documents')
+  const hasReviews = !!project && project.modules.indexOf('reviews') >= 0 && canUse(project, 'reviews')
+  const isOwner = !!project && project.role !== 'employee'
+  const hasSettings = canUse(project, 'site-settings')
 
   const logoSrc = project ? project.logo_url || project.platform_logo_url || '' : ''
   const logo = logoSrc ? (
@@ -61,7 +66,7 @@ export default function Layout() {
           <ShoppingBag size={16} /> Store
         </NavLink>
       )}
-      {hasStore && (
+      {hasReports && (
         <NavLink to="/reports" className={linkClass} onClick={() => setOpen(false)}>
           <BarChart3 size={16} /> Reports
         </NavLink>
@@ -76,9 +81,16 @@ export default function Layout() {
           <Star size={16} /> Reviews
         </NavLink>
       )}
+      {isOwner && (
+        <NavLink to="/users" className={linkClass} onClick={() => setOpen(false)}>
+          <Users size={16} /> Users
+        </NavLink>
+      )}
+      {hasSettings && (
       <NavLink to="/settings" className={linkClass} onClick={() => setOpen(false)}>
         <Settings size={16} /> Settings
       </NavLink>
+      )}
     </nav>
   )
 

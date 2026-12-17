@@ -1,4 +1,5 @@
 // DashboardPage.tsx (client portal, src/pages)
+// v0.5.0 | 12/17/2026 12:59 AM PST -- the tool cards and counts follow the signed-in person's ticks.
 // v0.4.0 | 12/17/2026 12:30 AM PST -- the Reviews tool card opens the Reviews page.
 // v0.3.0 | 12/16/2026 11:41 PM PST -- the Document library tool card opens the Documents page.
 // v0.2.0 | 12/16/2026 9:16 PM PST -- the 'Write a newsletter' button at the top is removed (Newsletter stays in the sidebar and in the tool cards); the Store tool card now opens the Store page.
@@ -6,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FolderOpen, Mail, Puzzle, ShoppingBag, Star } from 'lucide-react'
+import { canUse } from '../lib/types'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
 import { Badge, Button, Card, Field, Notice, inputClass } from '../components/ui'
@@ -31,7 +33,7 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [sends, setSends] = useState<SendRow[]>([])
-  const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
+  const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0 && canUse(project, 'newsletter')
 
   useEffect(() => {
     if (!hasNewsletter) return
@@ -85,13 +87,13 @@ export default function DashboardPage() {
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="mb-2 text-xs font-semibold uppercase text-slate-400">Tools</div>
-          <div className="text-2xl font-bold text-slate-800">{project.modules.length}</div>
+          <div className="text-2xl font-bold text-slate-800">{project.modules.filter(id => canUse(project, id)).length}</div>
         </div>
       </div>
       <Card title="Your tools">
-        {project.modules.length === 0 && <p className="text-sm text-slate-400">No tools are turned on yet.</p>}
+        {project.modules.filter(id => canUse(project, id)).length === 0 && <p className="text-sm text-slate-400">No tools are turned on yet.</p>}
         <div className="grid gap-3 sm:grid-cols-2">
-          {project.modules.map(id => {
+          {project.modules.filter(id => canUse(project, id)).map(id => {
             const label = project.module_labels[id] ?? id
             if (id === 'newsletter') {
               return (

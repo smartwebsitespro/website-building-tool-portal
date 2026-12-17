@@ -1,4 +1,5 @@
 // types.ts (client portal, src/lib)
+// v0.4.0 | 12/17/2026 12:59 AM PST -- PortalProject gets role, perms and user (who is signed in and which tools they may use); canUse() answers 'may this person use this tool'. Owners can use everything.
 // v0.3.0 | 12/14/2026 10:30 PM PST -- PortalProject gets platform_logo_url (fallback logo from the admin Settings).
 // v0.2.0 | 12/14/2026 9:45 PM PST -- PortalProject gets logo_url (shown top left in the sidebar).
 export interface PortalProject {
@@ -11,10 +12,19 @@ export interface PortalProject {
   connected: boolean
   logo_url?: string | null
   platform_logo_url?: string | null
+  role?: 'owner' | 'employee'
+  perms?: string[]
+  user?: { email: string; name: string }
 }
 
 export interface Connection {
   connected: boolean
   set_at: number | null
   can_replace: boolean
+}
+
+export function canUse(p: PortalProject | null, key: string): boolean {
+  if (!p) return false
+  if (p.role !== 'employee') return true
+  return (p.perms ?? []).indexOf(key) >= 0
 }
