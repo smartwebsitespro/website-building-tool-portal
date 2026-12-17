@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.6.0 | 12/16/2026 9:30 PM PST -- the sidebar logo box is a fixed 7rem tall (h-28) and the main area starts with a full-width 'page-header-slot' where each page's gradient header band is drawn, same height as the logo box. Page content sits below it with the old padding and width.
 // v0.5.0 | 12/16/2026 9:16 PM PST -- Store link in the sidebar (under Newsletter) when the Store tool is switched on.
 // v0.4.2 | 12/15/2026 9:05 PM PST -- 'Portal Live' pill (light green fill, dark green border and text) under the logo in the sidebar header and the phone top bar.
 // v0.4.1 | 12/14/2026 11:30 PM PST -- logo centered in the sidebar header and in the phone top bar.
@@ -63,7 +64,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen">
-        <div className="flex flex-col items-center justify-center gap-2 border-b border-slate-200 px-5 py-4">
+        <div className="flex h-28 flex-col items-center justify-center gap-2 border-b border-slate-200 px-5">
           {logo}
           {pill}
         </div>
@@ -85,9 +86,12 @@ export default function Layout() {
           </div>
         )}
       </div>
-      <main className="min-w-0 flex-1 px-5 py-6 md:px-8 md:py-8">
-        <div className="mx-auto max-w-4xl">
-          <Outlet />
+      <main className="min-w-0 flex-1">
+        <div id="page-header-slot" />
+        <div className="px-5 py-6 md:px-8 md:py-8">
+          <div className="mx-auto max-w-4xl">
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>
