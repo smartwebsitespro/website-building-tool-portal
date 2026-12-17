@@ -1,4 +1,5 @@
 // StorePage.tsx (client portal, src/pages)
+// v0.4.0 | 12/16/2026 11:15 PM PST -- 'Product description' box in quick edit (full visual editor, with a view-source switch) for simple products (needs worker v0.8.7). The description loads when you pick a product and is only sent to the store when you change it. Descriptions with videos, embeds or special layout are locked (edit those in WordPress).
 // v0.3.0 | 12/16/2026 11:04 PM PST -- in the product panel (quick edit) the product name is a link to the public product page, opening in a new tab, so the owner can see it as a customer would (needs worker v0.8.6).
 // v0.2.0 | 12/16/2026 11:05 PM PST -- faster, cleaner product search (needs worker v0.8.5): typing more of the same word refines the results you already have instantly (no wait) when the store's full answer was already loaded; repeated searches come from a 60 second cache; results are ranked (SKU, then names starting with the words, then names containing every word) and description-only matches are hidden; the old list is dimmed while a new search loads; the cache is cleared after a quick edit.
 // v0.1.0 | 12/16/2026 9:15 PM PST -- Store tool (needs worker v0.8.1). Product search with a live dropdown (thumbnail, name, SKU, price, stock) while typing, quick edit of price and stock (simple products), and a Recent orders tab (last 25, filter by status).
@@ -6,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, Package, Search } from 'lucide-react'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
+import RichEditor from '../components/RichEditor'
 import { Badge, Button, Card, Field, Notice, Spinner, inputClass } from '../components/ui'
 
 interface Product {
@@ -133,6 +135,11 @@ export default function StorePage() {
   const [stockStatus, setStockStatus] = useState('instock')
   const [qty, setQty] = useState('')
   const [saving, setSaving] = useState(false)
+  const [desc, setDesc] = useState('')
+  const [descState, setDescState] = useState<'idle' | 'loading' | 'ready' | 'locked' | 'error'>('idle')
+  const [descReason, setDescReason] = useState('')
+  const [descDirty, setDescDirty] = useState(false)
+  const pickId = useRef(0)
 
   const [orders, setOrders] = useState<OrderRow[]>([])
   const [orderStatus, setOrderStatus] = useState('')
@@ -222,6 +229,25 @@ export default function StorePage() {
     setQty(p.stock_quantity === null ? '' : String(p.stock_quantity))
     setOpen(false)
     setNotice(null)
+    setDesc('')
+    setDescDirty(false)
+    setDescReason('')
+    const mine = ++pickId.current
+    if (canEdit && p.can_edit) {
+      setDescState('loading')
+      call<{ editable: boolean; reason: string | null; description: string }>('GET', '/portal/store/product/' + p.id)
+        .then(d => {
+          if (mine !== pickId.current) return
+          setDesc(d.description)
+          setDescReason(d.reason || '')
+          setDescState(d.editable ? 'ready' : 'locked')
+        })
+        .catch(() => {
+          if (mine === pickId.current) setDescState('error')
+        })
+    } else {
+      setDescState('idle')
+    }
   }
 
   const save = async () => {
@@ -231,6 +257,7 @@ export default function StorePage() {
     try {
       const body: Record<string, unknown> = { regular_price: reg, sale_price: sale, stock_status: stockStatus }
       if (selected.manage_stock && qty !== '') body.stock_quantity = Number(qty)
+      if (descDirty && descState === 'ready') body.description = desc
       const r = await call<{ product: Product }>('PUT', '/portal/store/product/' + selected.id, body)
       pick(r.product)
       cache.current.clear()
@@ -358,6 +385,18 @@ export default function StorePage() {
                     <Field label="Stock number" hint={selected.manage_stock ? 'How many you have' : 'This product does not count stock'}>
                       <input className={inputClass} value={qty} onChange={e => setQty(e.target.value)} inputMode="numeric" disabled={!selected.manage_stock} />
                     </Field>
+                  </div>
+                  <div className="mb-4">
+                    <div className="mb-1 text-xs font-semibold text-slate-600">Product description</div>
+                    {descState === 'loading' && <Spinner label="Loading the description" />}
+                    {descState === 'error' && <p className="text-sm text-red-600">The description could not be loaded. Edit it in WordPress for now.</p>}
+                    {descState === 'locked' && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{descReason || 'This description can only be edited in WordPress.'}</p>}
+                    {descState === 'ready' && (
+                      <>
+                        <RichEditor value={desc} onChange={h => { setDesc(h); setDescDirty(true) }} minHeight={220} />
+                        <p className="mt-1 text-xs text-slate-400">This is the long description shown on the product page. It is only changed if you edit it here.</p>
+                      </>
+                    )}
                   </div>
                   <Button busy={saving} onClick={() => void save()}>Save changes</Button>
                 </>
