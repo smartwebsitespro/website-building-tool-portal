@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.10.0 | 12/17/2026 12:30 AM PST -- Reviews link (star icon) in the sidebar, shown with the Reviews tool.
 // v0.9.1 | 12/17/2026 12:05 AM PST -- the browser tab title goes back to 'Website Admin Portal' after sign-out, and 'Website Admin Portal' replaces 'Your site portal' as the fallback.
 // v0.9.0 | 12/16/2026 11:50 PM PST -- the site title is 'The <business name> Website Admin Portal' (sidebar text when there is no logo, and the browser tab title).
 // v0.8.0 | 12/16/2026 11:41 PM PST -- Documents link (folder icon) in the sidebar, shown with the Document library tool.
@@ -12,7 +13,7 @@
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, X } from 'lucide-react'
+import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, Star, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -32,6 +33,7 @@ export default function Layout() {
   const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
   const hasStore = !!project && project.modules.indexOf('store') >= 0
   const hasDocs = !!project && project.modules.indexOf('documents') >= 0
+  const hasReviews = !!project && project.modules.indexOf('reviews') >= 0
 
   const logoSrc = project ? project.logo_url || project.platform_logo_url || '' : ''
   const logo = logoSrc ? (
@@ -67,6 +69,11 @@ export default function Layout() {
       {hasDocs && (
         <NavLink to="/documents" className={linkClass} onClick={() => setOpen(false)}>
           <FolderOpen size={16} /> Documents
+        </NavLink>
+      )}
+      {hasReviews && (
+        <NavLink to="/reviews" className={linkClass} onClick={() => setOpen(false)}>
+          <Star size={16} /> Reviews
         </NavLink>
       )}
       <NavLink to="/settings" className={linkClass} onClick={() => setOpen(false)}>

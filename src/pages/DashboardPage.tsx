@@ -1,10 +1,11 @@
 // DashboardPage.tsx (client portal, src/pages)
+// v0.4.0 | 12/17/2026 12:30 AM PST -- the Reviews tool card opens the Reviews page.
 // v0.3.0 | 12/16/2026 11:41 PM PST -- the Document library tool card opens the Documents page.
 // v0.2.0 | 12/16/2026 9:16 PM PST -- the 'Write a newsletter' button at the top is removed (Newsletter stays in the sidebar and in the tool cards); the Store tool card now opens the Store page.
 // v0.1.0 | 12/14/2026 9:50 PM PST -- replaces HomePage.tsx: page header, three status tiles (account, last newsletter, tools), the tool cards and the token card.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FolderOpen, Mail, Puzzle, ShoppingBag } from 'lucide-react'
+import { FolderOpen, Mail, Puzzle, ShoppingBag, Star } from 'lucide-react'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
 import { Badge, Button, Card, Field, Notice, inputClass } from '../components/ui'
@@ -119,6 +120,16 @@ export default function DashboardPage() {
                     <FolderOpen size={16} className="text-indigo-600" /> {label}
                   </div>
                   <p className="text-xs text-slate-500">Upload, find and share your files.</p>
+                </Link>
+              )
+            }
+            if (id === 'reviews') {
+              return (
+                <Link key={id} to="/reviews" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
+                  <div className="mb-1 flex items-center gap-2 text-sm font-bold">
+                    <Star size={16} className="text-indigo-600" /> {label}
+                  </div>
+                  <p className="text-xs text-slate-500">Your review link and automatic review requests.</p>
                 </Link>
               )
             }
