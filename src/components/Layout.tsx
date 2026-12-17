@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.9.1 | 12/17/2026 12:05 AM PST -- the browser tab title goes back to 'Website Admin Portal' after sign-out, and 'Website Admin Portal' replaces 'Your site portal' as the fallback.
 // v0.9.0 | 12/16/2026 11:50 PM PST -- the site title is 'The <business name> Website Admin Portal' (sidebar text when there is no logo, and the browser tab title).
 // v0.8.0 | 12/16/2026 11:41 PM PST -- Documents link (folder icon) in the sidebar, shown with the Document library tool.
 // v0.7.0 | 12/16/2026 9:49 PM PST -- Reports link (chart icon) in the sidebar under Store, shown with the Store tool.
@@ -20,10 +21,13 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export default function Layout() {
   const { project, signOut } = useSession()
   const [open, setOpen] = useState(false)
-  const name = project ? project.name : 'Your site portal'
-  const title = project ? 'The ' + project.name.replace(/^the\s+/i, '') + ' Website Admin Portal' : 'Your site portal'
+  const name = project ? project.name : 'Website Admin Portal'
+  const title = project ? 'The ' + project.name.replace(/^the\s+/i, '') + ' Website Admin Portal' : 'Website Admin Portal'
   useEffect(() => {
     document.title = title
+    return () => {
+      document.title = 'Website Admin Portal'
+    }
   }, [title])
   const hasNewsletter = !!project && project.modules.indexOf('newsletter') >= 0
   const hasStore = !!project && project.modules.indexOf('store') >= 0

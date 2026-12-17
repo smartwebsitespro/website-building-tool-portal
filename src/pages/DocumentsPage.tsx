@@ -1,4 +1,5 @@
 // DocumentsPage.tsx (client portal, src/pages)
+// v0.3.0 | 12/17/2026 12:05 AM PST -- folders can be renamed after the fact: pick a folder chip, then Rename folder (all its files move; naming it after an existing folder merges them) or Remove folder (keeps the files, just takes them out of the folder). Needs worker v0.9.1.
 // v0.2.0 | 12/16/2026 11:50 PM PST -- thumbnails: image files show a small preview of the picture (images up to 3 MB; loaded one by one after the list appears), every other file shows a colored file-type tile (PDF, DOC, XLS, PPT, CSV, TXT, ZIP). Clicking the thumbnail opens the file.
 // v0.1.0 | 12/16/2026 11:40 PM PST -- Document library (needs worker v0.9.0 and the Document library tool switched on for the project). Upload one or many files (button or drag and drop) into an optional folder, search, filter by folder, open PDFs and images, download, rename, move, delete, and switch a private share link on or off per file. Files are private: only signed-in users of this account can open them, unless a share link is on.
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -90,6 +91,8 @@ export default function DocumentsPage() {
   const [editName, setEditName] = useState('')
   const [editFolder, setEditFolder] = useState('')
   const [rowBusy, setRowBusy] = useState('')
+  const [folderEdit, setFolderEdit] = useState(false)
+  const [folderName, setFolderName] = useState('')
   const pick = useRef<HTMLInputElement | null>(null)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const tried = useRef<Set<string>>(new Set())
@@ -246,6 +249,25 @@ export default function DocumentsPage() {
     setEditId('')
   }
 
+  const renameFolder = async (to: string) => {
+    setRowBusy('folder')
+    try {
+      const r = await call<{ folder: string }>('PUT', '/portal/docs/folder', { from: folder, to })
+      setFolderEdit(false)
+      setFolder(r.folder || '')
+      await load()
+      setNotice({ tone: 'ok', text: to.trim() ? 'Folder renamed.' : 'Folder removed. Its files are still here, with no folder.' })
+    } catch (e) {
+      setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Could not change the folder' })
+    } finally {
+      setRowBusy('')
+    }
+  }
+
+  const removeFolder = () => {
+    if (window.confirm('Remove the folder "' + folder + '"? The files stay, they just will not be in a folder any more.')) void renameFolder('')
+  }
+
   const pct = data ? Math.min(100, Math.round((data.used / data.quota) * 100)) : 0
   const chip = (id: string, text: string) => (
     <button key={id} onClick={() => setFolder(id)} className={'rounded-full px-3 py-1 text-xs font-medium ' + (folder === id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')}>
@@ -305,6 +327,23 @@ export default function DocumentsPage() {
             {chip('', 'All')}
             {data.folders.map(f => chip(f, f))}
             {chip('__none', 'No folder')}
+          </div>
+        )}
+        {folder && folder !== '__none' && (
+          <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+            {folderEdit ? (
+              <>
+                <input className={inputClass + ' max-w-xs'} value={folderName} maxLength={40} onChange={e => setFolderName(e.target.value)} />
+                <Button busy={rowBusy === 'folder'} disabled={!folderName.trim()} onClick={() => void renameFolder(folderName)}>Save name</Button>
+                <Button variant="secondary" onClick={() => setFolderEdit(false)}>Cancel</Button>
+              </>
+            ) : (
+              <>
+                <span className="text-slate-500">Folder: <b>{folder}</b></span>
+                <button className="inline-flex items-center gap-1 text-indigo-600 hover:underline" onClick={() => { setFolderName(folder); setFolderEdit(true) }}><Pencil size={13} /> Rename folder</button>
+                <button className="text-red-600 hover:underline" onClick={removeFolder}>Remove folder (keep files)</button>
+              </>
+            )}
           </div>
         )}
         {loading && <Spinner label="Loading your files" />}

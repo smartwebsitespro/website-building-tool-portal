@@ -1,11 +1,12 @@
 // ReportsPage.tsx (client portal, src/pages)
+// v0.3.0 | 12/17/2026 12:05 AM PST -- Website traffic tab is calmer: it opens on real visitors only (admin pages and your own site's links are left out, needs worker v0.9.1); 'See all traffic' shows everything Cloudflare saw (requests, bots), 'See threats' shows what Cloudflare blocked (total, per day, where from, what blocked it). The big blocked-threats number is no longer on the main view.
 // v0.2.0 | 12/16/2026 9:53 PM PST -- Website traffic tab is live (needs worker v0.8.3 and the Cloudflare details saved in the admin card): real visitors (Web Analytics, when set up) with top pages, referrers and countries, and all traffic including bots (requests, page views, daily visitors, blocked threats, countries). Up to 90 days at a time. The period box now shows on every tab.
 // v0.1.0 | 12/16/2026 9:48 PM PST -- Reports and analytics (needs worker v0.8.2, shown with the Store tool). Tabs: Sales (per day, week, month or year, with a bar chart and totals), Products and Categories (top 50 by items sold), and Traffic (placeholder until the traffic source is chosen). Quick date ranges or a custom range, CSV download on every table.
 import { useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
-import { Badge, Card, Notice, Spinner, inputClass } from '../components/ui'
+import { Badge, Button, Card, Notice, Spinner, inputClass } from '../components/ui'
 
 type Tab = 'sales' | 'products' | 'categories' | 'traffic'
 type Interval = 'day' | 'week' | 'month' | 'year'
@@ -46,9 +47,15 @@ interface Named {
 interface TrafficData {
   zone: { days: TrafficDay[]; totals: { requests: number; pageViews: number; uniques: number; threats: number }; countries: Named[] } | null
   zone_error: string | null
-  people: { days: TrafficDay[]; totals: { pageViews: number; visits: number }; pages: Named[]; referrers: Named[]; countries: Named[] } | null
+  people: { days: TrafficDay[]; totals: { pageViews: number; visits: number }; pages: Named[]; referrers: Named[]; countries: Named[]; admin_filtered?: boolean } | null
   people_error: string | null
   people_configured: boolean
+}
+interface ThreatData {
+  total: number
+  days: { date: string; threats: number }[]
+  countries: Named[]
+  reasons: Named[]
 }
 interface RankData {
   source: string
@@ -154,6 +161,11 @@ export default function ReportsPage() {
   const [sales, setSales] = useState<SalesData | null>(null)
   const [rank, setRank] = useState<RankData | null>(null)
   const [traffic, setTraffic] = useState<TrafficData | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const [showThreats, setShowThreats] = useState(false)
+  const [threats, setThreats] = useState<ThreatData | null>(null)
+  const [threatsBusy, setThreatsBusy] = useState(false)
+  const [threatsErr, setThreatsErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const seq = useRef(0)
@@ -199,6 +211,29 @@ export default function ReportsPage() {
         .finally(() => mine === seq.current && setBusy(false))
     }
   }, [tab, from, to, interval, call])
+
+  useEffect(() => {
+    if (tab !== 'traffic' || !showThreats || !from || !to || from > to) return
+    if ((Date.parse(to) - Date.parse(from)) / 86400000 > 89) return
+    let stop = false
+    setThreatsBusy(true)
+    setThreatsErr('')
+    call<{ threats: ThreatData | null; error: string | null }>('GET', `/portal/store/traffic/threats?from=${from}&to=${to}`)
+      .then(r => {
+        if (stop) return
+        setThreats(r.threats)
+        setThreatsErr(r.error ?? '')
+      })
+      .catch(e => {
+        if (!stop) setThreatsErr(e instanceof Error ? e.message : 'Could not load the blocked traffic')
+      })
+      .finally(() => {
+        if (!stop) setThreatsBusy(false)
+      })
+    return () => {
+      stop = true
+    }
+  }, [tab, showThreats, from, to, call])
 
   const tabClass = (on: boolean) => `rounded-lg px-4 py-2 text-sm font-medium ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`
   const sourceBadge = (d: { source: string; truncated?: boolean } | null) =>
@@ -379,9 +414,14 @@ export default function ReportsPage() {
 
       {tab === 'traffic' && !busy && traffic && (
         <>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {traffic.people && <Button variant="secondary" onClick={() => setShowAll(v => !v)}>{showAll ? 'Hide all traffic' : 'See all traffic'}</Button>}
+            <Button variant="secondary" onClick={() => setShowThreats(v => !v)}>{showThreats ? 'Hide threats' : 'See threats'}</Button>
+          </div>
           {traffic.people && (
             <>
-              <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Real visitors (people, not bots)</div>
+              <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Real visitors (people, not bots)</div>
+              <p className="mb-3 text-xs text-slate-400">{traffic.people.admin_filtered === false ? 'WordPress admin pages and your own site are left out of the lists below. The totals may still include a few admin visits.' : 'WordPress admin pages and your own site are left out.'}</p>
               <div className="mb-4 grid gap-3 sm:grid-cols-2">
                 <Kpi title="Visits" value={num.format(traffic.people.totals.visits)} />
                 <Kpi title="Page views" value={num.format(traffic.people.totals.pageViews)} />
@@ -398,19 +438,40 @@ export default function ReportsPage() {
           )}
           {traffic.people_error && <Notice tone="error">Real-visitor numbers: {traffic.people_error}</Notice>}
           {!traffic.people_configured && <p className="mb-4 text-xs text-slate-500">Real-visitor numbers (people only, no bots) are not switched on yet. Ask your site manager to add the Web Analytics site tag.</p>}
-          {traffic.zone && (
+          {traffic.zone && (showAll || !traffic.people) && (
             <>
-              <div className="mb-2 mt-2 text-xs font-semibold uppercase text-slate-500">All traffic (includes bots and attacks)</div>
-              <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mb-2 mt-2 text-xs font-semibold uppercase text-slate-500">All traffic (includes bots and blocked requests)</div>
+              <div className="mb-4 grid gap-3 sm:grid-cols-3">
                 <Kpi title="Requests" value={num.format(traffic.zone.totals.requests)} />
                 <Kpi title="Page views" value={num.format(traffic.zone.totals.pageViews)} />
                 <Kpi title="Visitors (added up per day)" value={num.format(traffic.zone.totals.uniques)} />
-                <Kpi title="Blocked threats" value={num.format(traffic.zone.totals.threats)} />
               </div>
               <Card title="Requests per day">
                 <Bars color="bg-indigo-500" items={traffic.zone.days.map(d => ({ key: d.date, value: d.requests ?? 0, title: `${d.date}: ${d.requests ?? 0} requests, ${d.pageViews} page views, ${d.threats ?? 0} threats` }))} />
               </Card>
               <TopList title="Countries (all traffic)" rows={traffic.zone.countries} />
+            </>
+          )}
+          {showThreats && (
+            <>
+              <div className="mb-2 mt-2 text-xs font-semibold uppercase text-slate-500">Blocked threats</div>
+              {threatsBusy && <Spinner label="Loading blocked traffic" />}
+              {threatsErr && <Notice tone="error">Blocked traffic: {threatsErr}</Notice>}
+              {!threatsBusy && threats && (
+                <>
+                  <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                    <Kpi title="Blocked requests" value={num.format(threats.total)} />
+                  </div>
+                  <Card title="Blocked requests per day">
+                    <Bars color="bg-red-500" items={threats.days.map(d => ({ key: d.date, value: d.threats, title: `${d.date}: ${d.threats} blocked` }))} />
+                  </Card>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <TopList title="Where blocked requests came from" rows={threats.countries} />
+                    <TopList title="What blocked them" rows={threats.reasons} />
+                  </div>
+                  <p className="mb-4 text-xs text-slate-500">Cloudflare stopped these before they reached your store.</p>
+                </>
+              )}
             </>
           )}
           {traffic.zone_error && <Notice tone="error">All-traffic numbers: {traffic.zone_error}</Notice>}
