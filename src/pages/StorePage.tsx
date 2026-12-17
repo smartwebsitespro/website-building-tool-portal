@@ -1,4 +1,5 @@
 // StorePage.tsx (client portal, src/pages)
+// v0.3.0 | 12/16/2026 11:04 PM PST -- in the product panel (quick edit) the product name is a link to the public product page, opening in a new tab, so the owner can see it as a customer would (needs worker v0.8.6).
 // v0.2.0 | 12/16/2026 11:05 PM PST -- faster, cleaner product search (needs worker v0.8.5): typing more of the same word refines the results you already have instantly (no wait) when the store's full answer was already loaded; repeated searches come from a 60 second cache; results are ranked (SKU, then names starting with the words, then names containing every word) and description-only matches are hidden; the old list is dimmed while a new search loads; the cache is cleared after a quick edit.
 // v0.1.0 | 12/16/2026 9:15 PM PST -- Store tool (needs worker v0.8.1). Product search with a live dropdown (thumbnail, name, SKU, price, stock) while typing, quick edit of price and stock (simple products), and a Recent orders tab (last 25, filter by status).
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -21,6 +22,7 @@ interface Product {
   manage_stock: boolean
   cats: string
   thumb: string
+  url?: string
   edit_url: string
   can_edit: boolean
 }
@@ -320,7 +322,15 @@ export default function StorePage() {
               <div className="mb-4 flex items-center gap-3">
                 <Thumb src={selected.thumb} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold text-slate-900">{selected.name}</div>
+                  <div className="text-sm font-bold text-slate-900">
+                    {selected.url ? (
+                      <a href={selected.url} target="_blank" rel="noreferrer" title="See this product on the store, as a customer would" className="inline-flex items-center gap-1 hover:text-indigo-600 hover:underline">
+                        {selected.name} <ExternalLink size={13} />
+                      </a>
+                    ) : (
+                      selected.name
+                    )}
+                  </div>
                   <div className="text-xs text-slate-500">{selected.sku ? 'SKU ' + selected.sku : 'No SKU'}{selected.cats ? ' | ' + selected.cats : ''}</div>
                 </div>
                 <a href={selected.edit_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline">
