@@ -1,4 +1,5 @@
 // StorePage.tsx (client portal, src/pages)
+// v0.5.0 | 12/17/2026 9:28 PM PST -- Recent Orders: new Time column (Pacific Time, sortable, before Date); Date also shown in Pacific Time; the order number is a link that opens the order in WordPress in a new tab (needs worker v0.13.2).
 // v0.4.0 | 12/17/2026 8:45 PM PST -- Recent Orders: sortable columns (Order and Date sort ALL orders in the store; Customer, Status, Total and Shipping app sort the orders on the page), page numbers with Previous and Next, 10 to 100 rows per page (needs worker v0.13.1); 'View Shop' link beside the tabs; tab renamed 'Recent Orders'.
 // v0.5.0 | 12/16/2026 11:50 PM PST -- Cancel button next to Save changes in quick edit: closes the product panel (asks first if there are unsaved changes).
 // v0.4.0 | 12/16/2026 11:15 PM PST -- 'Product description' box in quick edit (full visual editor, with a view-source switch) for simple products (needs worker v0.8.7). The description loads when you pick a product and is only sent to the store when you change it. Descriptions with videos, embeds or special layout are locked (edit those in WordPress).
@@ -13,7 +14,7 @@ import RichEditor from '../components/RichEditor'
 import { Pager, SortTh } from '../components/tableTools'
 import type { SortDir } from '../components/tableTools'
 
-type OrderSortKey = 'number' | 'date' | 'customer' | 'status' | 'total' | 'shipping'
+type OrderSortKey = 'number' | 'time' | 'date' | 'customer' | 'status' | 'total' | 'shipping'
 import { Badge, Button, Card, Field, Notice, Spinner, inputClass } from '../components/ui'
 
 interface Product {
@@ -310,7 +311,7 @@ export default function StorePage() {
     [call],
   )
 
-  const serverSort = orderSort.key === 'number' || orderSort.key === 'date'
+  const serverSort = orderSort.key === 'number' || orderSort.key === 'time' || orderSort.key === 'date'
   const fetchKey = serverSort ? orderSort.key : 'date'
   const fetchDir: SortDir = serverSort ? orderSort.dir : 'desc'
   useEffect(() => {
@@ -468,6 +469,7 @@ export default function StorePage() {
                 <thead className="text-xs text-slate-500">
                   <tr>
                     <SortTh label="Order" active={orderSort.key === 'number'} dir={orderSort.dir} onClick={() => sortOrders('number', 'desc')} />
+                    <SortTh label="Time (PT)" active={orderSort.key === 'time'} dir={orderSort.dir} onClick={() => sortOrders('time', 'desc')} />
                     <SortTh label="Date" active={orderSort.key === 'date'} dir={orderSort.dir} onClick={() => sortOrders('date', 'desc')} />
                     <SortTh label="Customer" active={orderSort.key === 'customer'} dir={orderSort.dir} onClick={() => sortOrders('customer', 'asc')} />
                     <SortTh label="Status" active={orderSort.key === 'status'} dir={orderSort.dir} onClick={() => sortOrders('status', 'asc')} />
@@ -478,8 +480,15 @@ export default function StorePage() {
                 <tbody>
                   {orderRows.map(o => (
                     <tr key={o.id} className="border-t border-slate-100">
-                      <td className="py-2 pr-3 font-medium">#{o.number}</td>
-                      <td className="py-2 pr-3 text-slate-500">{o.date ? new Date(o.date).toLocaleDateString() : '-'}</td>
+                      <td className="py-2 pr-3 font-medium">
+                        {project?.site_url ? (
+                          <a href={`${project.site_url}/wp-admin/post.php?post=${o.id}&action=edit`} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">#{o.number}</a>
+                        ) : (
+                          <>#{o.number}</>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap text-slate-500">{o.date ? new Date(o.date).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : '-'}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap text-slate-500">{o.date ? new Date(o.date).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles' }) : '-'}</td>
                       <td className="py-2 pr-3">{o.customer || '-'}</td>
                       <td className="py-2 pr-3"><Badge tone={o.status === 'completed' ? 'green' : o.status === 'processing' ? 'blue' : o.status === 'failed' || o.status === 'cancelled' ? 'red' : 'slate'}>{o.status}</Badge></td>
                       <td className="py-2 pr-3">${o.total}</td>
@@ -492,7 +501,7 @@ export default function StorePage() {
           )}
           {!ordersBusy && orders.length > 0 && (
             <>
-              {!serverSort && <p className="mt-2 text-xs text-slate-400">This column sorts the orders on this page. Order and Date sort every order in the store.</p>}
+              {!serverSort && <p className="mt-2 text-xs text-slate-400">This column sorts the orders on this page. Order, Time and Date sort every order in the store.</p>}
               <Pager page={orderPage} totalPages={orderPages} total={ordersTotal || null} perPage={orderPer} count={orders.length} onPage={setOrderPage} onPerPage={n => { setOrderPer(n); setOrderPage(1) }} />
             </>
           )}
