@@ -1,4 +1,5 @@
 // App.tsx (client portal, src)
+// v0.11.1 | 12/17/2026 11:22 PM PST -- the /leads route only exists while Forms and Leads is switched on (LEADS_ON in labels.ts).
 // v0.11.0 | 12/17/2026 10:32 PM PST -- new /leads route (Forms and Leads).
 // v0.10.0 | 12/17/2026 6:02 PM PST -- new Email Manager pages (/email, /email/newsletter, /email/woocommerce-templates); Settings becomes cards with /settings/branding, /settings/connections and /settings/users; the old /newsletter, /connections and /users addresses redirect to the new ones.
 // v0.9.0 | 12/17/2026 2:35 AM PST -- new /connections route.
@@ -22,6 +23,7 @@ import ReportsPage from './pages/ReportsPage'
 import DocumentsPage from './pages/DocumentsPage'
 import ReviewsPage from './pages/ReviewsPage'
 import LeadsPage from './pages/LeadsPage'
+import { LEADS_ON } from './lib/labels'
 import UsersPage from './pages/UsersPage'
 import ConnectionsPage from './pages/ConnectionsPage'
 import EmailManagerPage from './pages/EmailManagerPage'
@@ -53,7 +55,7 @@ export default function App() {
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/reviews" element={<ReviewsPage />} />
-        <Route path="/leads" element={<LeadsPage />} />
+        {LEADS_ON && <Route path="/leads" element={<LeadsPage />} />}
         <Route path="/users" element={<Navigate to="/settings/users" replace />} />
         <Route path="/connections" element={<Navigate to="/settings/connections" replace />} />
         <Route path="/settings" element={<SettingsPage />} />

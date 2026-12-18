@@ -1,4 +1,6 @@
 // StorePage.tsx (client portal, src/pages)
+// v0.5.2 | 12/17/2026 11:57 PM PST -- order number links are back on: they open the order in WordPress at the address WITHOUT www (the address James is signed in at), classic order screen (post.php), new tab. The earlier link used www, so WordPress did not see the sign-in.
+// v0.5.1 | 12/17/2026 11:22 PM PST -- order numbers are plain text again while the WordPress order link is switched off (ORDER_LINKS_ON in labels.ts), because the link sent James to a login loop.
 // v0.5.0 | 12/17/2026 9:28 PM PST -- Recent Orders: new Time column (Pacific Time, sortable, before Date); Date also shown in Pacific Time; the order number is a link that opens the order in WordPress in a new tab (needs worker v0.13.2).
 // v0.4.0 | 12/17/2026 8:45 PM PST -- Recent Orders: sortable columns (Order and Date sort ALL orders in the store; Customer, Status, Total and Shipping app sort the orders on the page), page numbers with Previous and Next, 10 to 100 rows per page (needs worker v0.13.1); 'View Shop' link beside the tabs; tab renamed 'Recent Orders'.
 // v0.5.0 | 12/16/2026 11:50 PM PST -- Cancel button next to Save changes in quick edit: closes the product panel (asks first if there are unsaved changes).
@@ -12,6 +14,7 @@ import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
 import RichEditor from '../components/RichEditor'
 import { Pager, SortTh } from '../components/tableTools'
+import { ORDER_LINKS_ON } from '../lib/labels'
 import type { SortDir } from '../components/tableTools'
 
 type OrderSortKey = 'number' | 'time' | 'date' | 'customer' | 'status' | 'total' | 'shipping'
@@ -481,8 +484,8 @@ export default function StorePage() {
                   {orderRows.map(o => (
                     <tr key={o.id} className="border-t border-slate-100">
                       <td className="py-2 pr-3 font-medium">
-                        {project?.site_url ? (
-                          <a href={`${project.site_url}/wp-admin/post.php?post=${o.id}&action=edit`} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">#{o.number}</a>
+                        {ORDER_LINKS_ON && project?.site_url ? (
+                          <a href={`${project.site_url.replace('://www.', '://')}/wp-admin/post.php?post=${o.id}&action=edit`} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">#{o.number}</a>
                         ) : (
                           <>#{o.number}</>
                         )}

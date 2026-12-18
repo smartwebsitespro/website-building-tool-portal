@@ -7,6 +7,10 @@ const TOOL_LABELS: Record<string, string> = {
   forms: 'Forms and Leads',
 }
 
+// Switches. Forms and Leads is paused until it is defined; order numbers link to WordPress only once the right admin address is known.
+export const LEADS_ON = false
+export const ORDER_LINKS_ON = false
+
 export function toolLabel(id: string, fallback: string): string {
   return TOOL_LABELS[id] ?? fallback
 }

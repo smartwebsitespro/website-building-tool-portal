@@ -1,4 +1,5 @@
 // DashboardPage.tsx (client portal, src/pages)
+// v0.8.1 | 12/17/2026 11:22 PM PST -- the Forms and Leads card shows 'Coming soon' again while that tool is paused (LEADS_ON in labels.ts).
 // v0.8.0 | 12/17/2026 10:32 PM PST -- the Forms and Leads tool card opens the Leads page.
 // v0.7.0 | 12/17/2026 6:02 PM PST -- tool cards use the new names (Email Manager, Shop Manager, Review Manager); the Email Manager card opens /email; the Connections card opens /settings/connections.
 // v0.6.0 | 12/17/2026 2:35 AM PST -- the Connections tool card opens the Connections page.
@@ -13,7 +14,7 @@ import { FolderOpen, Mail, Plug, Puzzle, ShoppingBag, Star, Users } from 'lucide
 import { canUse } from '../lib/types'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
-import { toolLabel } from '../lib/labels'
+import { LEADS_ON, toolLabel } from '../lib/labels'
 import { Badge, Button, Card, Field, Notice, inputClass } from '../components/ui'
 
 interface SendRow {
@@ -139,7 +140,7 @@ export default function DashboardPage() {
                 </Link>
               )
             }
-            if (id === 'forms') {
+            if (id === 'forms' && LEADS_ON) {
               return (
                 <Link key={id} to="/leads" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
                   <div className="mb-1 flex items-center gap-2 text-sm font-bold">
