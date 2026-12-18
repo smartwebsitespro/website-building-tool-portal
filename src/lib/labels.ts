@@ -4,6 +4,7 @@ const TOOL_LABELS: Record<string, string> = {
   newsletter: 'Email Manager',
   store: 'Shop Manager',
   reviews: 'Review Manager',
+  forms: 'Forms and Leads',
 }
 
 export function toolLabel(id: string, fallback: string): string {

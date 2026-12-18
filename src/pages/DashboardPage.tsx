@@ -1,4 +1,5 @@
 // DashboardPage.tsx (client portal, src/pages)
+// v0.8.0 | 12/17/2026 10:32 PM PST -- the Forms and Leads tool card opens the Leads page.
 // v0.7.0 | 12/17/2026 6:02 PM PST -- tool cards use the new names (Email Manager, Shop Manager, Review Manager); the Email Manager card opens /email; the Connections card opens /settings/connections.
 // v0.6.0 | 12/17/2026 2:35 AM PST -- the Connections tool card opens the Connections page.
 // v0.5.0 | 12/17/2026 12:59 AM PST -- the tool cards and counts follow the signed-in person's ticks.
@@ -8,7 +9,7 @@
 // v0.1.0 | 12/14/2026 9:50 PM PST -- replaces HomePage.tsx: page header, three status tiles (account, last newsletter, tools), the tool cards and the token card.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FolderOpen, Mail, Plug, Puzzle, ShoppingBag, Star } from 'lucide-react'
+import { FolderOpen, Mail, Plug, Puzzle, ShoppingBag, Star, Users } from 'lucide-react'
 import { canUse } from '../lib/types'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
@@ -135,6 +136,16 @@ export default function DashboardPage() {
                     <Plug size={16} className="text-indigo-600" /> {label}
                   </div>
                   <p className="text-xs text-slate-500">See which reviews, social and payment accounts are linked.</p>
+                </Link>
+              )
+            }
+            if (id === 'forms') {
+              return (
+                <Link key={id} to="/leads" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
+                  <div className="mb-1 flex items-center gap-2 text-sm font-bold">
+                    <Users size={16} className="text-indigo-600" /> {label}
+                  </div>
+                  <p className="text-xs text-slate-500">See the people who signed up and when.</p>
                 </Link>
               )
             }
