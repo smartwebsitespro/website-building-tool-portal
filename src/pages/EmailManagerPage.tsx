@@ -1,4 +1,5 @@
 // EmailManagerPage.tsx (client portal, src/pages)
+// v0.2.0 | 12/17/2026 8:45 PM PST -- the WooCommerce Email Templates card shows only for WooCommerce sites that have Shop Manager switched on.
 // v0.1.0 | 12/17/2026 6:02 PM PST -- Email Manager: a page of cards. Newsletter opens the newsletter page; WooCommerce Email Templates (shops with WooCommerce only) opens a placeholder page for now.
 import { Link } from 'react-router-dom'
 import { FileText, Mail } from 'lucide-react'
@@ -11,7 +12,7 @@ const cardClass = 'rounded-xl border border-slate-200 bg-white p-4 hover:border-
 export default function EmailManagerPage() {
   const { project } = useSession()
   if (!project) return null
-  const woo = project.build_type === 'woocommerce'
+  const woo = project.build_type === 'woocommerce' && project.modules.indexOf('store') >= 0
   return (
     <div>
       <PageHeader title="Email Manager" description="Everything about the emails your business sends." />

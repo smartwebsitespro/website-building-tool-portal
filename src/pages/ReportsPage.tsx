@@ -1,4 +1,5 @@
 // ReportsPage.tsx (client portal, src/pages)
+// v0.4.0 | 12/17/2026 8:45 PM PST -- tab names start with capitals (Sales, By Product, By Category, Website Traffic); bar charts show the number the moment the mouse is over a bar (a dark label above the bar); Sales Details has no scroll box, sortable columns (Period, Orders, Items, Total sales, Net sales) and page numbers; By Product and By Category are sorted and paged by the store itself so every product in the period can be reached, 10 to 100 rows per page (needs worker v0.13.1).
 // v0.3.0 | 12/17/2026 12:05 AM PST -- Website traffic tab is calmer: it opens on real visitors only (admin pages and your own site's links are left out, needs worker v0.9.1); 'See all traffic' shows everything Cloudflare saw (requests, bots), 'See threats' shows what Cloudflare blocked (total, per day, where from, what blocked it). The big blocked-threats number is no longer on the main view.
 // v0.2.0 | 12/16/2026 9:53 PM PST -- Website traffic tab is live (needs worker v0.8.3 and the Cloudflare details saved in the admin card): real visitors (Web Analytics, when set up) with top pages, referrers and countries, and all traffic including bots (requests, page views, daily visitors, blocked threats, countries). Up to 90 days at a time. The period box now shows on every tab.
 // v0.1.0 | 12/16/2026 9:48 PM PST -- Reports and analytics (needs worker v0.8.2, shown with the Store tool). Tabs: Sales (per day, week, month or year, with a bar chart and totals), Products and Categories (top 50 by items sold), and Traffic (placeholder until the traffic source is chosen). Quick date ranges or a custom range, CSV download on every table.
@@ -7,6 +8,8 @@ import { Download } from 'lucide-react'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
 import { Badge, Button, Card, Notice, Spinner, inputClass } from '../components/ui'
+import { Pager, SortTh } from '../components/tableTools'
+import type { SortDir } from '../components/tableTools'
 
 type Tab = 'sales' | 'products' | 'categories' | 'traffic'
 type Interval = 'day' | 'week' | 'month' | 'year'
@@ -61,7 +64,13 @@ interface RankData {
   source: string
   truncated?: boolean
   rows: RankRow[]
+  total?: number | null
+  total_pages?: number | null
+  page?: number
+  per_page?: number
 }
+type SalesKey = 'period' | 'orders' | 'items' | 'total' | 'net'
+type RankKey = 'items' | 'net' | 'orders' | 'name'
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const num = new Intl.NumberFormat('en-US')
@@ -108,15 +117,21 @@ function download(name: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(url)
 }
 
-function Bars({ items, color }: { items: { key: string; value: number; title: string }[]; color: string }) {
+function Bars({ items, color, height = 'h-36' }: { items: { key: string; value: number; title: string }[]; color: string; height?: string }) {
   const m = Math.max(1, ...items.map(i => i.value))
+  const n = items.length
   return (
-    <div className="flex h-36 items-end gap-px">
-      {items.map(i => (
-        <div key={i.key} className="flex h-full min-w-px flex-1 items-end" title={i.title}>
-          <div className={'w-full rounded-t ' + color} style={{ height: Math.max(i.value > 0 ? 2 : 0, (i.value / m) * 100) + '%' }} />
-        </div>
-      ))}
+    <div className={'flex items-end gap-px ' + height}>
+      {items.map((i, idx) => {
+        const pos = idx < n * 0.15 ? 'left-0' : idx > n * 0.85 ? 'right-0' : 'left-1/2 -translate-x-1/2'
+        return (
+          <div key={i.key} className="group relative flex h-full min-w-px flex-1 items-end hover:z-10">
+            <div className={'relative w-full rounded-t group-hover:brightness-75 ' + color} style={{ height: Math.max(i.value > 0 ? 2 : 0, (i.value / m) * 100) + '%' }}>
+              <div className={'pointer-events-none absolute bottom-full mb-1 hidden whitespace-nowrap rounded-md bg-slate-800 px-2 py-1 text-xs font-medium text-white shadow-lg group-hover:block ' + pos}>{i.title}</div>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -169,6 +184,26 @@ export default function ReportsPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const seq = useRef(0)
+  const [salesSort, setSalesSort] = useState<{ key: SalesKey; dir: SortDir }>({ key: 'period', dir: 'asc' })
+  const [salesPer, setSalesPer] = useState(25)
+  const [salesPageS, setSalesPageS] = useState({ k: '', p: 1 })
+  const [rankSort, setRankSort] = useState<{ key: RankKey; dir: SortDir }>({ key: 'items', dir: 'desc' })
+  const [rankPer, setRankPer] = useState(25)
+  const [rankPageS, setRankPageS] = useState({ k: '', p: 1 })
+  const salesKeyId = `${from}|${to}|${interval}`
+  const salesPage = salesPageS.k === salesKeyId ? salesPageS.p : 1
+  const setSalesPage = (p: number) => setSalesPageS({ k: salesKeyId, p })
+  const rankKeyId = `${tab}|${from}|${to}`
+  const rankPage = rankPageS.k === rankKeyId ? rankPageS.p : 1
+  const setRankPage = (p: number) => setRankPageS({ k: rankKeyId, p })
+  const sortSales = (key: SalesKey, first: SortDir) => {
+    setSalesSort(s => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: first }))
+    setSalesPage(1)
+  }
+  const sortRank = (key: RankKey, first: SortDir) => {
+    setRankSort(s => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: first }))
+    setRankPage(1)
+  }
 
   const choosePreset = (id: string) => {
     const p = PRESETS.find(x => x.id === id)
@@ -205,12 +240,12 @@ export default function ReportsPage() {
         .catch(e => mine === seq.current && setError(e instanceof Error ? e.message : 'Could not load the report'))
         .finally(() => mine === seq.current && setBusy(false))
     } else {
-      call<RankData>('GET', '/portal/store/reports/' + tab + qs)
+      call<RankData>('GET', '/portal/store/reports/' + tab + qs + `&page=${rankPage}&per_page=${rankPer}&orderby=${rankSort.key}&order=${rankSort.dir}`)
         .then(r => mine === seq.current && setRank(r))
         .catch(e => mine === seq.current && setError(e instanceof Error ? e.message : 'Could not load the report'))
         .finally(() => mine === seq.current && setBusy(false))
     }
-  }, [tab, from, to, interval, call])
+  }, [tab, from, to, interval, call, rankPage, rankPer, rankSort.key, rankSort.dir])
 
   useEffect(() => {
     if (tab !== 'traffic' || !showThreats || !from || !to || from > to) return
@@ -245,17 +280,27 @@ export default function ReportsPage() {
       </div>
     ) : null
 
-  const max = sales ? Math.max(1, ...sales.intervals.map(r => r.total)) : 1
   const rankMax = rank ? Math.max(1, ...rank.rows.map(r => r.items)) : 1
+  const salesSorted = sales
+    ? sales.intervals.slice().sort((a, b) => {
+        const d = salesSort.dir === 'asc' ? 1 : -1
+        const f = salesSort.key
+        if (f === 'period') return d * a.key.localeCompare(b.key)
+        return d * (a[f] - b[f])
+      })
+    : []
+  const salesPages = Math.max(1, Math.ceil(salesSorted.length / salesPer))
+  const salesPageNow = Math.min(salesPage, salesPages)
+  const salesPageRows = salesSorted.slice((salesPageNow - 1) * salesPer, salesPageNow * salesPer)
 
   return (
     <div>
       <PageHeader title="Reports" description="Sales, products, categories and website traffic." />
       <div className="mb-4 flex flex-wrap gap-2">
         <button className={tabClass(tab === 'sales')} onClick={() => setTab('sales')}>Sales</button>
-        <button className={tabClass(tab === 'products')} onClick={() => setTab('products')}>By product</button>
-        <button className={tabClass(tab === 'categories')} onClick={() => setTab('categories')}>By category</button>
-        <button className={tabClass(tab === 'traffic')} onClick={() => setTab('traffic')}>Website traffic</button>
+        <button className={tabClass(tab === 'products')} onClick={() => setTab('products')}>By Product</button>
+        <button className={tabClass(tab === 'categories')} onClick={() => setTab('categories')}>By Category</button>
+        <button className={tabClass(tab === 'traffic')} onClick={() => setTab('traffic')}>Website Traffic</button>
       </div>
 
       {(
@@ -310,13 +355,7 @@ export default function ReportsPage() {
               <p className="text-sm text-slate-400">No sales in this period.</p>
             ) : (
               <>
-                <div className="flex h-44 items-end gap-px">
-                  {sales.intervals.map(r => (
-                    <div key={r.key} className="flex h-full min-w-px flex-1 items-end" title={`${label(r.key, interval)}: ${money.format(r.total)} (${r.orders} orders)`}>
-                      <div className="w-full rounded-t bg-indigo-500 hover:bg-indigo-700" style={{ height: Math.max(r.total > 0 ? 2 : 0, (r.total / max) * 100) + '%' }} />
-                    </div>
-                  ))}
-                </div>
+                <Bars color="bg-indigo-500" height="h-44" items={sales.intervals.map(r => ({ key: r.key, value: r.total, title: `${label(r.key, interval)}: ${money.format(r.total)} (${r.orders} orders)` }))} />
                 <div className="mt-2 flex justify-between text-xs text-slate-400">
                   <span>{label(sales.intervals[0].key, interval)}</span>
                   <span>{label(sales.intervals[sales.intervals.length - 1].key, interval)}</span>
@@ -335,13 +374,19 @@ export default function ReportsPage() {
               </button>
             }
           >
-            <div className="max-h-96 overflow-auto">
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-white text-xs text-slate-500">
-                  <tr><th className="py-2 pr-3">Period</th><th className="py-2 pr-3 text-right">Orders</th><th className="py-2 pr-3 text-right">Items</th><th className="py-2 pr-3 text-right">Total sales</th><th className="py-2 text-right">Net sales</th></tr>
+                <thead className="text-xs text-slate-500">
+                  <tr>
+                    <SortTh label="Period" active={salesSort.key === 'period'} dir={salesSort.dir} onClick={() => sortSales('period', 'asc')} />
+                    <SortTh label="Orders" right active={salesSort.key === 'orders'} dir={salesSort.dir} onClick={() => sortSales('orders', 'desc')} />
+                    <SortTh label="Items" right active={salesSort.key === 'items'} dir={salesSort.dir} onClick={() => sortSales('items', 'desc')} />
+                    <SortTh label="Total sales" right active={salesSort.key === 'total'} dir={salesSort.dir} onClick={() => sortSales('total', 'desc')} />
+                    <SortTh label="Net sales" right last active={salesSort.key === 'net'} dir={salesSort.dir} onClick={() => sortSales('net', 'desc')} />
+                  </tr>
                 </thead>
                 <tbody>
-                  {sales.intervals.map(r => (
+                  {salesPageRows.map(r => (
                     <tr key={r.key} className="border-t border-slate-100">
                       <td className="py-2 pr-3">{label(r.key, interval)}</td>
                       <td className="py-2 pr-3 text-right">{num.format(r.orders)}</td>
@@ -360,6 +405,7 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={salesPageNow} totalPages={salesPages} total={salesSorted.length} perPage={salesPer} count={salesPageRows.length} onPage={setSalesPage} onPerPage={n => { setSalesPer(n); setSalesPage(1) }} />
           </Card>
         </>
       )}
@@ -368,7 +414,7 @@ export default function ReportsPage() {
         <>
           {sourceBadge(rank)}
           <Card
-            title={tab === 'products' ? 'Top products by items sold' : 'Top categories by items sold'}
+            title={(tab === 'products' ? 'Products' : 'Categories') + (rank.total ? ' (' + num.format(rank.total) + ' in this period)' : '')}
             actions={
               <button
                 className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline"
@@ -384,12 +430,18 @@ export default function ReportsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="text-xs text-slate-500">
-                    <tr><th className="py-2 pr-3">#</th><th className="py-2 pr-3">{tab === 'products' ? 'Product' : 'Category'}</th><th className="py-2 pr-3">Items sold</th><th className="py-2 pr-3 text-right">Net sales</th><th className="py-2 text-right">Orders</th></tr>
+                    <tr>
+                      <th className="py-2 pr-3">#</th>
+                      <SortTh label={tab === 'products' ? 'Product' : 'Category'} active={rankSort.key === 'name'} dir={rankSort.dir} onClick={() => sortRank('name', 'asc')} />
+                      <SortTh label="Items sold" active={rankSort.key === 'items'} dir={rankSort.dir} onClick={() => sortRank('items', 'desc')} />
+                      <SortTh label="Net sales" right active={rankSort.key === 'net'} dir={rankSort.dir} onClick={() => sortRank('net', 'desc')} />
+                      <SortTh label="Orders" right last active={rankSort.key === 'orders'} dir={rankSort.dir} onClick={() => sortRank('orders', 'desc')} />
+                    </tr>
                   </thead>
                   <tbody>
                     {rank.rows.map((r, i) => (
                       <tr key={r.id} className="border-t border-slate-100">
-                        <td className="py-2 pr-3 text-slate-400">{i + 1}</td>
+                        <td className="py-2 pr-3 text-slate-400">{(rank.page ? (rank.page - 1) * (rank.per_page ?? rank.rows.length) : 0) + i + 1}</td>
                         <td className="py-2 pr-3">
                           <div className="font-medium text-slate-800">{r.name}</div>
                           {r.sku && <div className="text-xs text-slate-400">SKU {r.sku}</div>}
@@ -407,6 +459,9 @@ export default function ReportsPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+            {(rank.rows.length > 0 || rankPage > 1) && (
+              <Pager page={rankPage} totalPages={rank.total_pages ?? null} total={rank.total ?? null} perPage={rankPer} count={rank.rows.length} onPage={setRankPage} onPerPage={n => { setRankPer(n); setRankPage(1) }} />
             )}
           </Card>
         </>

@@ -1,4 +1,5 @@
 // StorePage.tsx (client portal, src/pages)
+// v0.4.0 | 12/17/2026 8:45 PM PST -- Recent Orders: sortable columns (Order and Date sort ALL orders in the store; Customer, Status, Total and Shipping app sort the orders on the page), page numbers with Previous and Next, 10 to 100 rows per page (needs worker v0.13.1); 'View Shop' link beside the tabs; tab renamed 'Recent Orders'.
 // v0.5.0 | 12/16/2026 11:50 PM PST -- Cancel button next to Save changes in quick edit: closes the product panel (asks first if there are unsaved changes).
 // v0.4.0 | 12/16/2026 11:15 PM PST -- 'Product description' box in quick edit (full visual editor, with a view-source switch) for simple products (needs worker v0.8.7). The description loads when you pick a product and is only sent to the store when you change it. Descriptions with videos, embeds or special layout are locked (edit those in WordPress).
 // v0.3.0 | 12/16/2026 11:04 PM PST -- in the product panel (quick edit) the product name is a link to the public product page, opening in a new tab, so the owner can see it as a customer would (needs worker v0.8.6).
@@ -9,6 +10,10 @@ import { ExternalLink, Package, Search } from 'lucide-react'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
 import RichEditor from '../components/RichEditor'
+import { Pager, SortTh } from '../components/tableTools'
+import type { SortDir } from '../components/tableTools'
+
+type OrderSortKey = 'number' | 'date' | 'customer' | 'status' | 'total' | 'shipping'
 import { Badge, Button, Card, Field, Notice, Spinner, inputClass } from '../components/ui'
 
 interface Product {
@@ -115,7 +120,7 @@ function localMatch(p: Product, term: string): number {
 }
 
 export default function StorePage() {
-  const { call } = useSession()
+  const { call, project } = useSession()
   const [tab, setTab] = useState<'products' | 'orders'>('products')
   const [term, setTerm] = useState('')
   const [results, setResults] = useState<Product[]>([])
@@ -146,6 +151,10 @@ export default function StorePage() {
   const [orderStatus, setOrderStatus] = useState('')
   const [ordersTotal, setOrdersTotal] = useState(0)
   const [ordersBusy, setOrdersBusy] = useState(false)
+  const [orderPage, setOrderPage] = useState(1)
+  const [orderPer, setOrderPer] = useState(25)
+  const [orderPages, setOrderPages] = useState<number | null>(null)
+  const [orderSort, setOrderSort] = useState<{ key: OrderSortKey; dir: SortDir }>({ key: 'date', dir: 'desc' })
 
   useEffect(() => {
     call<{ can_edit: boolean }>('GET', '/portal/store/status')
@@ -285,12 +294,13 @@ export default function StorePage() {
   }
 
   const loadOrders = useCallback(
-    async (status: string) => {
+    async (status: string, page: number, per: number, sortKey: string, sortDir: string) => {
       setOrdersBusy(true)
       try {
-        const r = await call<{ orders: OrderRow[]; total: number }>('GET', '/portal/store/orders' + (status ? '?status=' + status : ''))
+        const r = await call<{ orders: OrderRow[]; total: number; total_pages: number | null }>('GET', `/portal/store/orders?page=${page}&per_page=${per}&orderby=${sortKey === 'number' ? 'id' : 'date'}&order=${sortDir}` + (status ? '&status=' + status : ''))
         setOrders(r.orders)
         setOrdersTotal(r.total)
+        setOrderPages(r.total_pages)
       } catch (e) {
         setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Could not load orders' })
       } finally {
@@ -300,18 +310,40 @@ export default function StorePage() {
     [call],
   )
 
+  const serverSort = orderSort.key === 'number' || orderSort.key === 'date'
+  const fetchKey = serverSort ? orderSort.key : 'date'
+  const fetchDir: SortDir = serverSort ? orderSort.dir : 'desc'
   useEffect(() => {
-    if (tab === 'orders') void loadOrders(orderStatus)
-  }, [tab, orderStatus, loadOrders])
+    if (tab === 'orders') void loadOrders(orderStatus, orderPage, orderPer, fetchKey, fetchDir)
+  }, [tab, orderStatus, orderPage, orderPer, fetchKey, fetchDir, loadOrders])
+
+  const sortOrders = (key: OrderSortKey, first: SortDir) => {
+    setOrderSort(s => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: first }))
+    setOrderPage(1)
+  }
+  const orderRows = serverSort
+    ? orders
+    : orders.slice().sort((a, b) => {
+        const d = orderSort.dir === 'asc' ? 1 : -1
+        if (orderSort.key === 'customer') return d * (a.customer || '').localeCompare(b.customer || '')
+        if (orderSort.key === 'status') return d * a.status.localeCompare(b.status)
+        if (orderSort.key === 'total') return d * ((Number(a.total) || 0) - (Number(b.total) || 0))
+        return d * (Number(a.sent_to_shipstation) - Number(b.sent_to_shipstation))
+      })
 
   const tabClass = (on: boolean) => `rounded-lg px-4 py-2 text-sm font-medium ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`
 
   return (
     <div>
       <PageHeader title="Shop Manager" description="Find a product fast, update its price or stock, and check recent orders." />
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <button className={tabClass(tab === 'products')} onClick={() => setTab('products')}>Products</button>
-        <button className={tabClass(tab === 'orders')} onClick={() => setTab('orders')}>Recent orders</button>
+        <button className={tabClass(tab === 'orders')} onClick={() => setTab('orders')}>Recent Orders</button>
+        {project?.site_url && (
+          <a href={project.site_url + '/shop/'} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700">
+            <ExternalLink size={14} /> View Shop
+          </a>
+        )}
       </div>
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
@@ -423,8 +455,8 @@ export default function StorePage() {
       )}
 
       {tab === 'orders' && (
-        <Card title={`Recent orders${ordersTotal ? ' (' + ordersTotal + ' match, newest 25 shown)' : ''}`} actions={
-          <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" value={orderStatus} onChange={e => setOrderStatus(e.target.value)}>
+        <Card title={`Recent Orders${ordersTotal ? ' (' + ordersTotal.toLocaleString() + ' match)' : ''}`} actions={
+          <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" value={orderStatus} onChange={e => { setOrderStatus(e.target.value); setOrderPage(1) }}>
             {STATUSES.map(s => <option key={s} value={s}>{s === '' ? 'All statuses' : s}</option>)}
           </select>
         }>
@@ -434,10 +466,17 @@ export default function StorePage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="text-xs text-slate-500">
-                  <tr><th className="py-2 pr-3">Order</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Customer</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Total</th><th className="py-2">Shipping app</th></tr>
+                  <tr>
+                    <SortTh label="Order" active={orderSort.key === 'number'} dir={orderSort.dir} onClick={() => sortOrders('number', 'desc')} />
+                    <SortTh label="Date" active={orderSort.key === 'date'} dir={orderSort.dir} onClick={() => sortOrders('date', 'desc')} />
+                    <SortTh label="Customer" active={orderSort.key === 'customer'} dir={orderSort.dir} onClick={() => sortOrders('customer', 'asc')} />
+                    <SortTh label="Status" active={orderSort.key === 'status'} dir={orderSort.dir} onClick={() => sortOrders('status', 'asc')} />
+                    <SortTh label="Total" active={orderSort.key === 'total'} dir={orderSort.dir} onClick={() => sortOrders('total', 'desc')} />
+                    <SortTh label="Shipping App" last active={orderSort.key === 'shipping'} dir={orderSort.dir} onClick={() => sortOrders('shipping', 'desc')} />
+                  </tr>
                 </thead>
                 <tbody>
-                  {orders.map(o => (
+                  {orderRows.map(o => (
                     <tr key={o.id} className="border-t border-slate-100">
                       <td className="py-2 pr-3 font-medium">#{o.number}</td>
                       <td className="py-2 pr-3 text-slate-500">{o.date ? new Date(o.date).toLocaleDateString() : '-'}</td>
@@ -450,6 +489,12 @@ export default function StorePage() {
                 </tbody>
               </table>
             </div>
+          )}
+          {!ordersBusy && orders.length > 0 && (
+            <>
+              {!serverSort && <p className="mt-2 text-xs text-slate-400">This column sorts the orders on this page. Order and Date sort every order in the store.</p>}
+              <Pager page={orderPage} totalPages={orderPages} total={ordersTotal || null} perPage={orderPer} count={orders.length} onPage={setOrderPage} onPerPage={n => { setOrderPer(n); setOrderPage(1) }} />
+            </>
           )}
         </Card>
       )}

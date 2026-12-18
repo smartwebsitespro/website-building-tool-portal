@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.14.0 | 12/17/2026 8:45 PM PST -- sidebar links turn indigo when the mouse is over them (links, Settings, Sign out); 'Live Website' link (opens your site in a new tab) under Settings when a shop address is known (needs worker v0.13.1).
 // v0.13.0 | 12/17/2026 6:02 PM PST -- menu names: Email Manager (was Newsletter), Shop Manager (was Store), Review Manager (was Reviews). Connections and Users links are gone from the sidebar (they are cards on Settings now). Settings sits at the bottom of the sidebar, just above Sign out, shown when the person can use Branding, Connections or Users.
 // v0.12.0 | 12/17/2026 2:35 AM PST -- Connections link (plug icon), shown with the Connections tool.
 // v0.11.0 | 12/17/2026 12:59 AM PST -- sidebar links follow the signed-in person's ticks (an employee only sees the tools ticked for them); Users link (owners only); Reports has its own tick.
@@ -16,12 +17,12 @@
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, Star, X } from 'lucide-react'
+import { BarChart3, FolderOpen, Globe, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, Star, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { canUse } from '../lib/types'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`
+  `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-indigo-100 hover:text-indigo-800'}`
 
 export default function Layout() {
   const { project, signOut } = useSession()
@@ -94,7 +95,12 @@ export default function Layout() {
           <Settings size={16} /> Settings
         </NavLink>
       )}
-      <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">
+      {project?.site_url && (
+        <a href={project.site_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-indigo-100 hover:text-indigo-800">
+          <Globe size={16} /> Live Website
+        </a>
+      )}
+      <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-indigo-100 hover:text-indigo-800">
         <LogOut size={14} /> Sign out
       </button>
     </div>
