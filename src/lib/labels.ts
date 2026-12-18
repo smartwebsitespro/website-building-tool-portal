@@ -1,0 +1,11 @@
+// labels.ts (client portal, src/lib)
+// v0.1.0 | 12/17/2026 6:02 PM PST -- the names the portal shows for the tools: Email Manager (newsletter tool), Shop Manager (store tool), Review Manager (reviews tool). The worker still sends the old names; this list wins.
+const TOOL_LABELS: Record<string, string> = {
+  newsletter: 'Email Manager',
+  store: 'Shop Manager',
+  reviews: 'Review Manager',
+}
+
+export function toolLabel(id: string, fallback: string): string {
+  return TOOL_LABELS[id] ?? fallback
+}

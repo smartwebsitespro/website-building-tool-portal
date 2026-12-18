@@ -1,4 +1,5 @@
 // DashboardPage.tsx (client portal, src/pages)
+// v0.7.0 | 12/17/2026 6:02 PM PST -- tool cards use the new names (Email Manager, Shop Manager, Review Manager); the Email Manager card opens /email; the Connections card opens /settings/connections.
 // v0.6.0 | 12/17/2026 2:35 AM PST -- the Connections tool card opens the Connections page.
 // v0.5.0 | 12/17/2026 12:59 AM PST -- the tool cards and counts follow the signed-in person's ticks.
 // v0.4.0 | 12/17/2026 12:30 AM PST -- the Reviews tool card opens the Reviews page.
@@ -11,6 +12,7 @@ import { FolderOpen, Mail, Plug, Puzzle, ShoppingBag, Star } from 'lucide-react'
 import { canUse } from '../lib/types'
 import { useSession } from '../lib/session'
 import PageHeader from '../components/PageHeader'
+import { toolLabel } from '../lib/labels'
 import { Badge, Button, Card, Field, Notice, inputClass } from '../components/ui'
 
 interface SendRow {
@@ -95,10 +97,10 @@ export default function DashboardPage() {
         {project.modules.filter(id => canUse(project, id)).length === 0 && <p className="text-sm text-slate-400">No tools are turned on yet.</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           {project.modules.filter(id => canUse(project, id)).map(id => {
-            const label = project.module_labels[id] ?? id
+            const label = toolLabel(id, project.module_labels[id] ?? id)
             if (id === 'newsletter') {
               return (
-                <Link key={id} to="/newsletter" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
+                <Link key={id} to="/email" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
                   <div className="mb-1 flex items-center gap-2 text-sm font-bold">
                     <Mail size={16} className="text-indigo-600" /> {label}
                   </div>
@@ -128,7 +130,7 @@ export default function DashboardPage() {
             }
             if (id === 'connections') {
               return (
-                <Link key={id} to="/connections" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
+                <Link key={id} to="/settings/connections" className="rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40">
                   <div className="mb-1 flex items-center gap-2 text-sm font-bold">
                     <Plug size={16} className="text-indigo-600" /> {label}
                   </div>

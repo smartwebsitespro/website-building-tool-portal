@@ -1,4 +1,5 @@
 // App.tsx (client portal, src)
+// v0.10.0 | 12/17/2026 6:02 PM PST -- new Email Manager pages (/email, /email/newsletter, /email/woocommerce-templates); Settings becomes cards with /settings/branding, /settings/connections and /settings/users; the old /newsletter, /connections and /users addresses redirect to the new ones.
 // v0.9.0 | 12/17/2026 2:35 AM PST -- new /connections route.
 // v0.8.0 | 12/17/2026 12:59 AM PST -- new /users route (account owners manage the people on the account).
 // v0.7.0 | 12/17/2026 12:30 AM PST -- new /reviews route.
@@ -21,6 +22,9 @@ import DocumentsPage from './pages/DocumentsPage'
 import ReviewsPage from './pages/ReviewsPage'
 import UsersPage from './pages/UsersPage'
 import ConnectionsPage from './pages/ConnectionsPage'
+import EmailManagerPage from './pages/EmailManagerPage'
+import EmailTemplatesPage from './pages/EmailTemplatesPage'
+import BrandingPage from './pages/BrandingPage'
 
 export default function App() {
   const { token, project, ready } = useSession()
@@ -39,14 +43,20 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/newsletter" element={<NewsletterPage />} />
+        <Route path="/email" element={<EmailManagerPage />} />
+        <Route path="/email/newsletter" element={<NewsletterPage />} />
+        <Route path="/email/woocommerce-templates" element={<EmailTemplatesPage />} />
+        <Route path="/newsletter" element={<Navigate to="/email/newsletter" replace />} />
         <Route path="/store" element={<StorePage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/reviews" element={<ReviewsPage />} />
-        <Route path="/users" element={<UsersPage />} />
-        <Route path="/connections" element={<ConnectionsPage />} />
+        <Route path="/users" element={<Navigate to="/settings/users" replace />} />
+        <Route path="/connections" element={<Navigate to="/settings/connections" replace />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings/branding" element={<BrandingPage />} />
+        <Route path="/settings/connections" element={<ConnectionsPage />} />
+        <Route path="/settings/users" element={<UsersPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

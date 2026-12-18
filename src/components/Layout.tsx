@@ -1,4 +1,5 @@
 // Layout.tsx (client portal, src/components)
+// v0.13.0 | 12/17/2026 6:02 PM PST -- menu names: Email Manager (was Newsletter), Shop Manager (was Store), Review Manager (was Reviews). Connections and Users links are gone from the sidebar (they are cards on Settings now). Settings sits at the bottom of the sidebar, just above Sign out, shown when the person can use Branding, Connections or Users.
 // v0.12.0 | 12/17/2026 2:35 AM PST -- Connections link (plug icon), shown with the Connections tool.
 // v0.11.0 | 12/17/2026 12:59 AM PST -- sidebar links follow the signed-in person's ticks (an employee only sees the tools ticked for them); Users link (owners only); Reports has its own tick.
 // v0.10.0 | 12/17/2026 12:30 AM PST -- Reviews link (star icon) in the sidebar, shown with the Reviews tool.
@@ -15,7 +16,7 @@
 // v0.2.0 | 12/14/2026 9:45 PM PST -- sidebar layout: the client's logo (or business name) top left, links Dashboard then Newsletter (when switched on), Sign out at the bottom; on phones it becomes a top bar with a menu button.
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Plug, Settings, ShoppingBag, Star, Users, X } from 'lucide-react'
+import { BarChart3, FolderOpen, LayoutDashboard, LogOut, Mail, Menu, Settings, ShoppingBag, Star, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { canUse } from '../lib/types'
 
@@ -40,7 +41,7 @@ export default function Layout() {
   const hasReviews = !!project && project.modules.indexOf('reviews') >= 0 && canUse(project, 'reviews')
   const hasConnections = !!project && project.modules.indexOf('connections') >= 0 && canUse(project, 'connections')
   const isOwner = !!project && project.role !== 'employee'
-  const hasSettings = canUse(project, 'site-settings')
+  const showSettings = !!project && (canUse(project, 'site-settings') || hasConnections || isOwner)
 
   const logoSrc = project ? project.logo_url || project.platform_logo_url || '' : ''
   const logo = logoSrc ? (
@@ -59,13 +60,13 @@ export default function Layout() {
         <LayoutDashboard size={16} /> Dashboard
       </NavLink>
       {hasNewsletter && (
-        <NavLink to="/newsletter" className={linkClass} onClick={() => setOpen(false)}>
-          <Mail size={16} /> Newsletter
+        <NavLink to="/email" className={linkClass} onClick={() => setOpen(false)}>
+          <Mail size={16} /> Email Manager
         </NavLink>
       )}
       {hasStore && (
         <NavLink to="/store" className={linkClass} onClick={() => setOpen(false)}>
-          <ShoppingBag size={16} /> Store
+          <ShoppingBag size={16} /> Shop Manager
         </NavLink>
       )}
       {hasReports && (
@@ -80,29 +81,19 @@ export default function Layout() {
       )}
       {hasReviews && (
         <NavLink to="/reviews" className={linkClass} onClick={() => setOpen(false)}>
-          <Star size={16} /> Reviews
+          <Star size={16} /> Review Manager
         </NavLink>
-      )}
-      {hasConnections && (
-        <NavLink to="/connections" className={linkClass} onClick={() => setOpen(false)}>
-          <Plug size={16} /> Connections
-        </NavLink>
-      )}
-      {isOwner && (
-        <NavLink to="/users" className={linkClass} onClick={() => setOpen(false)}>
-          <Users size={16} /> Users
-        </NavLink>
-      )}
-      {hasSettings && (
-      <NavLink to="/settings" className={linkClass} onClick={() => setOpen(false)}>
-        <Settings size={16} /> Settings
-      </NavLink>
       )}
     </nav>
   )
 
   const foot = (
     <div className="border-t border-slate-200 p-3">
+      {showSettings && (
+        <NavLink to="/settings" className={linkClass} onClick={() => setOpen(false)}>
+          <Settings size={16} /> Settings
+        </NavLink>
+      )}
       <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">
         <LogOut size={14} /> Sign out
       </button>

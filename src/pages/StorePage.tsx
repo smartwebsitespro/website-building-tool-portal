@@ -308,7 +308,7 @@ export default function StorePage() {
 
   return (
     <div>
-      <PageHeader title="Store" description="Find a product fast, update its price or stock, and check recent orders." />
+      <PageHeader title="Shop Manager" description="Find a product fast, update its price or stock, and check recent orders." />
       <div className="mb-4 flex gap-2">
         <button className={tabClass(tab === 'products')} onClick={() => setTab('products')}>Products</button>
         <button className={tabClass(tab === 'orders')} onClick={() => setTab('orders')}>Recent orders</button>

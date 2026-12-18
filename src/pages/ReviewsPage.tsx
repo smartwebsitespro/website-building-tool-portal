@@ -127,7 +127,7 @@ export default function ReviewsPage() {
 
   return (
     <div>
-      <PageHeader title="Reviews" description="Customers are asked for a Facebook review automatically after they buy." />
+      <PageHeader title="Review Manager" description="Customers are asked for a Facebook review automatically after they buy." />
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       <Card title="Your Facebook review link">
