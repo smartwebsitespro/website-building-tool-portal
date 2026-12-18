@@ -1,4 +1,5 @@
 // types.ts (client portal, src/lib)
+// v0.5.0 | 12/18/2026 1:13 AM PST -- PortalProject gets brand {color, tagline, favicon_url}.
 // v0.4.2 | 12/17/2026 8:45 PM PST -- PortalProject gets site_url (the live website address).
 // v0.4.1 | 12/17/2026 1:38 AM PST -- role can be admin (admins use every tool like owners).
 // v0.4.0 | 12/17/2026 12:59 AM PST -- PortalProject gets role, perms and user (who is signed in and which tools they may use); canUse() answers 'may this person use this tool'. Owners can use everything.
@@ -9,6 +10,7 @@ export interface PortalProject {
   name: string
   build_type: 'worker' | 'wordpress' | 'woocommerce'
   site_url?: string | null
+  brand?: { color: string | null; tagline: string; favicon_url: string | null } | null
   status: string
   modules: string[]
   module_labels: Record<string, string>

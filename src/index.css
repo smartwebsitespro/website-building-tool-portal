@@ -1,6 +1,21 @@
+/* index.css (client portal, src) */
+/* v0.2.0 | 12/18/2026 1:13 AM PST -- default values for the indigo color variables (the normal portal colors). A client's main color replaces them at run time. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --c-50: 238 242 255;
+  --c-100: 224 231 255;
+  --c-200: 199 210 254;
+  --c-300: 165 180 252;
+  --c-400: 129 140 248;
+  --c-500: 99 102 241;
+  --c-600: 79 70 229;
+  --c-700: 67 56 202;
+  --c-800: 55 48 163;
+  --c-900: 49 46 129;
+}
 
 body {
   @apply bg-slate-50 text-slate-900 antialiased;

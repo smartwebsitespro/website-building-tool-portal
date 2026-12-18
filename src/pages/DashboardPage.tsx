@@ -1,4 +1,5 @@
 // DashboardPage.tsx (client portal, src/pages)
+// v0.9.0 | 12/18/2026 1:13 AM PST -- the welcome line shows the client's tagline when they have set one.
 // v0.8.1 | 12/17/2026 11:22 PM PST -- the Forms and Leads card shows 'Coming soon' again while that tool is paused (LEADS_ON in labels.ts).
 // v0.8.0 | 12/17/2026 10:32 PM PST -- the Forms and Leads tool card opens the Leads page.
 // v0.7.0 | 12/17/2026 6:02 PM PST -- tool cards use the new names (Email Manager, Shop Manager, Review Manager); the Email Manager card opens /email; the Connections card opens /settings/connections.
@@ -77,7 +78,7 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         title="Dashboard"
-        description={'Welcome to ' + project.name + '.'}
+        description={project.brand && project.brand.tagline ? project.brand.tagline : 'Welcome to ' + project.name + '.'}
       />
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
